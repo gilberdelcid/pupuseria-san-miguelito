@@ -165,7 +165,7 @@ body.noadm .adm{display:none!important}
 <section id="usuarios">
   <div class="cart" style="max-width:560px;margin-bottom:12px">
     <h3>Usuarios</h3>
-    <p class="muted">Hasta 3 usuarios para tomar pedidos, más el administrador. Cada usuario ve solo sus ventas.</p>
+    <p class="muted">Hasta 4 usuarios para tomar pedidos, más el administrador. Cada usuario ve solo sus ventas.</p>
     <div id="uList"></div>
     <button class="btn w" id="uAdd" style="margin-top:10px"></button>
   </div>
@@ -211,7 +211,7 @@ function toast(t,ms=2200){const e=$('#toast');e.textContent=t;e.style.display='b
 function dialog(html,btns){$('#dlgBody').innerHTML=html;$('#dlgBtns').innerHTML='';btns.forEach(([t,cls,fn])=>{const b=document.createElement('button');b.className='btn '+(cls||'');b.textContent=t;b.onclick=()=>{if(fn&&fn()===false)return;$('#dlg').close()};$('#dlgBtns').append(b)});$('#dlg').showModal()}
 
 /* tabs */
-function tab(t){if(!isAdm()&&(t==='menu'||t==='usuarios'))t='pedido';if(t==='usuarios')renderUsers();$$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));$$('main section').forEach(s=>s.classList.toggle('on',s.id===t));$('#bar').style.display=t==='pedido'?'flex':'none';if(t==='ventas')renderVentas();if(t==='menu')renderEd();if(t==='ajustes')renderCfg();window.scrollTo(0,0)}
+function tab(t){if(!isAdm()&&(t==='menu'||t==='usuarios'))t='pedido';if(t==='pedido')renderCart();if(t==='usuarios')renderUsers();$$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));$$('main section').forEach(s=>s.classList.toggle('on',s.id===t));$('#bar').style.display=t==='pedido'?'flex':'none';if(t==='ventas')renderVentas();if(t==='menu')renderEd();if(t==='ajustes')renderCfg();window.scrollTo(0,0)}
 $$('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
 
 /* order screen */
@@ -474,6 +474,9 @@ $('#hName').textContent=cfg.neg;
 /* usuarios */
 let users=ls.get('users',[]);let me=null;
 if(!ls.get('seeded',false)){[['Claudia','Martinez'],['Carmen','Martinez'],['Rosa','Martinez']].forEach(([nom,ape])=>{if(!users.some(u=>u.nom===nom&&u.ape===ape))users.push({id:uid(),nom,ape,rol:'user',h:''})});ls.set('users',users);ls.set('seeded',true)}
+const MAXU=4;
+const addUl=()=>{if(!users.some(u=>u.nom==='Ulises'&&u.ape==='Martinez')&&users.filter(u=>u.rol!=='admin').length<MAXU){users.push({id:uid(),nom:'Ulises',ape:'Martinez',rol:'user',h:''});ls.set('users',users)}};
+if(!ls.get('ulises',false)){addUl();ls.set('ulises',true)}
 if(!users.some(u=>u.rol==='admin')){users.push({id:uid(),nom:'Administrador',ape:'',rol:'admin',h:''});ls.set('users',users)}
 const isAdm=()=>!!me&&me.rol==='admin';
 const fullName=u=>(u.nom+' '+(u.ape||'')).trim();
@@ -501,7 +504,7 @@ function showLogin(view='pick',arg){
   box.innerHTML=`<h2 class="lt">Código de recuperación</h2><p>Anota este código en un lugar seguro. Sirve para entrar como administrador si olvidas la contraseña.</p><p style="font-size:40px;font-weight:800;letter-spacing:.1em;text-align:center;margin:10px 0">${arg.rc}</p><button class="btn y w" id="lGo">Ya lo anoté, continuar</button>`;
   $('#lGo').onclick=()=>login(arg.u);
  }else if(view==='pick'){
-  const left=3-regs().length;
+  const left=MAXU-regs().length;
   box.innerHTML=`<h2 class="lt">¿Quién va a usar la app?</h2>${users.slice().sort((a,b)=>(a.rol==='admin')-(b.rol==='admin')).map(u=>`<button class="btn o ub" data-id="${esc(u.id)}"><b>${esc(fullName(u))}</b><br><span class="muted">${u.rol==='admin'?'Administrador':'Usuario'}</span></button>`).join('')}${left>0?`<button class="btn w" id="lReg" style="margin-top:6px">Registrarme (quedan ${left} lugar${left>1?'es':''})</button>`:''}<button class="btn o w" id="lRec" style="margin-top:14px;font-weight:500;font-size:14px;min-height:40px">Olvidé la contraseña del administrador</button>`;
   $$('.ub').forEach(b=>b.onclick=()=>showLogin('pass',users.find(u=>u.id===b.dataset.id)));
   if(left>0)$('#lReg').onclick=()=>showLogin('reg');
@@ -515,7 +518,7 @@ function showLogin(view='pick',arg){
   $('#lGo').onclick=go;$('#lP').onkeydown=e=>{if(e.key==='Enter')go()};$('#lBack').onclick=()=>showLogin();setTimeout(()=>$('#lP').focus(),50);
  }else if(view==='reg'){
   box.innerHTML=`<h2 class="lt">Registrarme</h2>${fld('lN','Nombre')}${fld('lA','Apellido')}${fld('lP','Contraseña','password')}${fld('lP2','Repite la contraseña','password')}${err}<button class="btn y w" id="lGo">Crear mi cuenta</button><button class="btn o w" id="lBack" style="margin-top:8px">Volver</button>`;
-  $('#lGo').onclick=async()=>{if(regs().length>=3)return fail('Ya hay 3 usuarios registrados.');const e=nameErr(val('lN'),val('lA'))||pwErr(val('lP'),val('lP2'));if(e)return fail(e);const id=uid();const u={id,nom:val('lN'),ape:val('lA'),rol:'user',h:await hash(val('lP'),id)};users.push(u);saveU();login(u)};
+  $('#lGo').onclick=async()=>{if(regs().length>=MAXU)return fail('Ya hay 4 usuarios registrados.');const e=nameErr(val('lN'),val('lA'))||pwErr(val('lP'),val('lP2'));if(e)return fail(e);const id=uid();const u={id,nom:val('lN'),ape:val('lA'),rol:'user',h:await hash(val('lP'),id)};users.push(u);saveU();login(u)};
   $('#lBack').onclick=()=>showLogin();
  }else if(view==='rec'){
   box.innerHTML=`<h2 class="lt">Recuperar administrador</h2><p class="muted">Escribe el código de 6 números que te dio la app al crear el administrador.</p>${fld('lC','Código de recuperación','password')}${fld('lP','Nueva contraseña','password')}${fld('lP2','Repite la contraseña','password')}${err}<button class="btn y w" id="lGo">Cambiar contraseña y entrar</button><button class="btn o w" id="lBack" style="margin-top:8px">Volver</button>`;
@@ -524,16 +527,16 @@ function showLogin(view='pick',arg){
  }
 }
 function renderUsers(){
- const left=3-regs().length;
+ const left=MAXU-regs().length;
  $('#uList').innerHTML=users.map(u=>`<div class="line" style="grid-template-columns:minmax(0,1fr) auto auto"><div><b>${esc(fullName(u))}</b><small>${u.rol==='admin'?'Administrador':'Usuario'} · ${orders.filter(o=>o.uid===u.id&&!o.anul).length} pedidos</small></div><button class="btn o upw" data-id="${esc(u.id)}" style="min-height:40px;padding:6px 10px">Contraseña</button>${u.rol==='admin'?'<span></span>':`<button class="btn r udel" data-id="${esc(u.id)}" style="min-height:40px;padding:6px 10px">Borrar</button>`}</div>`).join('');
  $('#uAdd').style.display=left>0?'block':'none';$('#uAdd').textContent=`+ Agregar usuario (quedan ${left})`;
  $$('.upw').forEach(b=>b.onclick=()=>{const u=users.find(x=>x.id===b.dataset.id);dialog(`<h3>Nueva contraseña para ${esc(fullName(u))}</h3>${fld('dP','Nueva contraseña','password')}${fld('dP2','Repite la contraseña','password')}`,[['Cancelar','o'],['Guardar','',()=>{const a=val('dP'),e=pwErr(a,val('dP2'));if(e){toast(e);return false}hash(a,u.id).then(h=>{u.h=h;saveU();toast('Contraseña cambiada')})}]])});
  $$('.udel').forEach(b=>b.onclick=()=>{const u=users.find(x=>x.id===b.dataset.id);dialog(`<h3>¿Borrar a ${esc(fullName(u))}?</h3><p class="muted">Sus pedidos se quedan guardados en Ventas.</p>`,[['Cancelar','o'],['Borrar','r',()=>{users=users.filter(x=>x!==u);saveU();renderUsers()}]])});
 }
-$('#uAdd').onclick=()=>dialog(`<h3>Agregar usuario</h3>${fld('dN','Nombre')}${fld('dA','Apellido')}${fld('dP','Contraseña','password')}${fld('dP2','Repite la contraseña','password')}`,[['Cancelar','o'],['Agregar','',()=>{const e=(regs().length>=3?'Ya hay 3 usuarios.':'')||nameErr(val('dN'),val('dA'))||pwErr(val('dP'),val('dP2'));if(e){toast(e);return false}const id=uid(),u={id,nom:val('dN'),ape:val('dA'),rol:'user',h:''};const pw=val('dP');hash(pw,id).then(h=>{u.h=h;users.push(u);saveU();renderUsers();toast('Usuario agregado')})}]]);
+$('#uAdd').onclick=()=>dialog(`<h3>Agregar usuario</h3>${fld('dN','Nombre')}${fld('dA','Apellido')}${fld('dP','Contraseña','password')}${fld('dP2','Repite la contraseña','password')}`,[['Cancelar','o'],['Agregar','',()=>{const e=(regs().length>=MAXU?'Ya hay 4 usuarios.':'')||nameErr(val('dN'),val('dA'))||pwErr(val('dP'),val('dP2'));if(e){toast(e);return false}const id=uid(),u={id,nom:val('dN'),ape:val('dA'),rol:'user',h:''};const pw=val('dP');hash(pw,id).then(h=>{u.h=h;users.push(u);saveU();renderUsers();toast('Usuario agregado')})}]]);
 $('#uCode').onclick=()=>{const a=users.find(u=>u.rol==='admin'),rc=rcode();hash(rc,a.id+'rc').then(h=>{a.rch=h;saveU();dialog(`<h3>Nuevo código de recuperación</h3><p>El código anterior ya no sirve. Anota este:</p><p style="font-size:40px;font-weight:800;letter-spacing:.1em;text-align:center">${rc}</p>`,[['Listo','']])})};
 $('#uBak').onclick=()=>{const t=JSON.stringify({v:1,menu,cfg,orders,users,seq});navigator.clipboard?.writeText(t).then(()=>toast('Respaldo copiado. Pégalo en un mensaje o nota para guardarlo.',4000),()=>dialog('<h3>Copia este texto</h3><textarea rows="8">'+esc(t)+'</textarea>',[['Cerrar','']]))};
-$('#uRes').onclick=()=>dialog('<h3>Restaurar respaldo</h3><p class="muted">Pega el texto del respaldo. Esto reemplaza el menú, las ventas y los usuarios de este teléfono.</p><textarea id="resT" rows="8"></textarea>',[['Cancelar','o'],['Restaurar','r',()=>{try{const b=JSON.parse($('#resT').value);if(!b||!Array.isArray(b.menu)||!Array.isArray(b.orders)||!Array.isArray(b.users))throw 0;menu=b.menu;cfg=Object.assign(cfg,b.cfg||{});orders=b.orders;users=b.users;seq=b.seq||seq;save();saveU();toast('Respaldo restaurado');setTimeout(()=>{me=null;ls.set('sess','');showLogin()},600)}catch(e){toast('Ese texto no es un respaldo válido');return false}}]]);
+$('#uRes').onclick=()=>dialog('<h3>Restaurar respaldo</h3><p class="muted">Pega el texto del respaldo. Esto reemplaza el menú, las ventas y los usuarios de este teléfono.</p><textarea id="resT" rows="8"></textarea>',[['Cancelar','o'],['Restaurar','r',()=>{try{const b=JSON.parse($('#resT').value);if(!b||!Array.isArray(b.menu)||!Array.isArray(b.orders)||!Array.isArray(b.users))throw 0;menu=b.menu;cfg=Object.assign(cfg,b.cfg||{});orders=b.orders;users=b.users;addUl();seq=b.seq||seq;save();saveU();toast('Respaldo restaurado');setTimeout(()=>{me=null;ls.set('sess','');showLogin()},600)}catch(e){toast('Ese texto no es un respaldo válido');return false}}]]);
 
 buildLogo();renderCart();renderCfg();boot();
 }
