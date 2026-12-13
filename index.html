@@ -474,6 +474,7 @@ $('#hName').textContent=cfg.neg;
 /* usuarios */
 let users=ls.get('users',[]);let me=null;
 if(!ls.get('seeded',false)){[['Claudia','Martinez'],['Carmen','Martinez'],['Rosa','Martinez']].forEach(([nom,ape])=>{if(!users.some(u=>u.nom===nom&&u.ape===ape))users.push({id:uid(),nom,ape,rol:'user',h:''})});ls.set('users',users);ls.set('seeded',true)}
+if(!users.some(u=>u.rol==='admin')){users.push({id:uid(),nom:'Administrador',ape:'',rol:'admin',h:''});ls.set('users',users)}
 const isAdm=()=>!!me&&me.rol==='admin';
 const fullName=u=>(u.nom+' '+(u.ape||'')).trim();
 const regs=()=>users.filter(u=>u.rol!=='admin');
@@ -490,7 +491,7 @@ function pwErr(a,b){if(a.length<4)return 'La contraseña debe tener al menos 4 c
 const rcode=()=>String(Math.floor(100000+Math.random()*900000));
 function showLogin(view='pick',arg){
  const box=$('#loginBox');$('#login').style.display='grid';
- if(!users.some(u=>u.rol==='admin')&&view!=='code')view='setup';
+ 
  const err='<p id="lerr" style="color:var(--red);min-height:1.2em;margin:8px 0 0"></p>';
  const fail=t=>{$('#lerr').textContent=t};
  if(view==='setup'){
@@ -508,7 +509,7 @@ function showLogin(view='pick',arg){
  }else if(view==='pass'){
   const u=arg;
   if(!u.h){box.innerHTML=`<h2 class="lt">${esc(fullName(u))}</h2><p class="muted">Es tu primera vez. Crea tu contraseña.</p>${fld('lP','Contraseña','password')}${fld('lP2','Repite la contraseña','password')}${err}<button class="btn y w" id="lGo">Guardar y entrar</button><button class="btn o w" id="lBack" style="margin-top:8px">Volver</button>`;
-   $('#lGo').onclick=async()=>{const e=pwErr(val('lP'),val('lP2'));if(e)return fail(e);u.h=await hash(val('lP'),u.id);saveU();login(u)};$('#lBack').onclick=()=>showLogin();return}
+   $('#lGo').onclick=async()=>{const e=pwErr(val('lP'),val('lP2'));if(e)return fail(e);u.h=await hash(val('lP'),u.id);if(u.rol==='admin'){const rc=rcode();u.rch=await hash(rc,u.id+'rc');saveU();return showLogin('code',{u,rc})}saveU();login(u)};$('#lBack').onclick=()=>showLogin();return}
   box.innerHTML=`<h2 class="lt">${esc(fullName(u))}</h2>${fld('lP','Contraseña','password')}${err}<button class="btn y w" id="lGo">Entrar</button><button class="btn o w" id="lBack" style="margin-top:8px">Volver</button>`;
   const go=async()=>{if(await hash(val('lP'),u.id)===u.h)login(u);else{fail('Contraseña incorrecta.');$('#lP').value=''}};
   $('#lGo').onclick=go;$('#lP').onkeydown=e=>{if(e.key==='Enter')go()};$('#lBack').onclick=()=>showLogin();setTimeout(()=>$('#lP').focus(),50);
