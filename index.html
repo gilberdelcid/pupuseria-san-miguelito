@@ -174,6 +174,7 @@ body.noadm .adm{display:none!important}
     <p class="muted">Guarda un respaldo de todo (menú, ventas, usuarios y ajustes) para pasarlo a otro teléfono o recuperarlo si se borra.</p>
     <div class="row"><button class="btn" id="uBak" style="flex:1">Copiar respaldo</button><button class="btn o" id="uRes" style="flex:1">Restaurar respaldo</button></div>
     <button class="btn o w" id="uCode" style="margin-top:8px">Crear nuevo código de recuperación</button>
+    <button class="btn r w" id="uZero" style="margin-top:8px">Borrar todas las ventas y empezar de cero</button>
   </div>
 </section>
 </main>
@@ -201,6 +202,7 @@ const MENU0=[
 
 let menu=ls.get('menu',null)||MENU0;
 let cfg=Object.assign({neg:'Pupusería San Miguelito',dir:'',tel:'',pie:'¡Gracias por su compra!',ancho:'32',tildes:'quitar',modo:'bt',copias:'1',letra:'xl',gig:'4',logoTam:'85',arroz:'0.10'},ls.get('cfg',{}));
+if(!cfg.m1){if(cfg.logoTam==='85')cfg.logoTam='60';cfg.m1=1;try{localStorage.setItem('psm_cfg',JSON.stringify(cfg))}catch(e){}}
 let orders=ls.get('orders',[]);
 let seq=ls.get('seq',{d:today(),n:0});
 let cart=[],masa='Maíz',tipo='Comer aquí';
@@ -284,22 +286,22 @@ const BASE=()=>+cfg.ancho;
 const TW=()=>Math.floor(BASE()/(cfg.letra==='xxl'?3:2));
 const W=()=>cfg.letra==='xxl'||cfg.letra==='xl'?TW():BASE();
 const pad=(a,b,w=W())=>{a=String(a);b=String(b);const sp=w-a.length-b.length;return sp>=1?a+' '.repeat(sp)+b:a+'\n'+' '.repeat(Math.max(0,w-b.length))+b};
-const fit=L=>L.flatMap(([k,s])=>{s=String(s);if(k==='big'||k==='bigl'||k==='giant')return [[k,s]];if(s.includes('\n'))return s.split('\n').map(x=>[k,x]);return s.length>W()?wrap(s).map(x=>[k,x]):[[k,s]]});
+const fit=L=>L.flatMap(([k,s])=>{s=String(s);if(k==='big'||k==='bigl'||k==='giant')return [[k,s]];if(k==='hs'||k==='hc'||k==='hb')return wrap(s,BASE()).map(x=>[k,x]);if(s.includes('\n'))return s.split('\n').map(x=>[k,x]);return s.length>W()?wrap(s).map(x=>[k,x]):[[k,s]]});
 const center=(s,w=W())=>{s=String(s);return s.length>=w?s:' '.repeat(Math.floor((w-s.length)/2))+s};
 const wrap=(s,w=W())=>{const out=[];let cur='';for(const word of String(s).split(/\s+/)){if((cur+' '+word).trim().length>w){if(cur)out.push(cur);cur=word}else cur=(cur+' '+word).trim()}if(cur)out.push(cur);return out};
 const fdate=ts=>{const d=new Date(ts);return d.toLocaleDateString('es-SV',{day:'2-digit',month:'2-digit',year:'numeric'})+' '+d.toLocaleTimeString('es-SV',{hour:'2-digit',minute:'2-digit'})};
 function ticketLines(o){
  const w=W(),L=[],dash='-'.repeat(w);
- L.push(['big',cfg.neg]);
- if(cfg.dir)wrap(cfg.dir).forEach(x=>L.push(['c',x]));
- if(cfg.tel)L.push(['c','Tel. '+cfg.tel]);
+ L.push(['logo','']);if(!logo.ras)L.push(['hb',cfg.neg]);
+ if(cfg.dir)L.push(['hc',cfg.dir]);
+ if(cfg.tel)L.push(['hc','Tel. '+cfg.tel]);
  L.push(['t',dash]);
  L.push(['bigl','PEDIDO #'+o.num]);
- L.push(['t','Fecha: '+fdate(o.ts)]);L.push(['bold',o.tipo==='Aquí y llevar'?'COMER AQUI Y PARA LLEVAR':o.tipo.toUpperCase()]);
- L.push(['bold','Hora pedido: '+hhmm(o.ini||o.ts)]);
- if(o.mod)L.push(['bold','MODIFICADO: '+hhmm(o.mod)]);
- if(o.unom)L.push(['t','Atendio: '+o.unom]);
- if(o.cli)wrap('Cliente: '+o.cli).forEach(x=>L.push(['bold',x]));
+ L.push(['hs','Fecha: '+fdate(o.ts)]);L.push(['bold',o.tipo==='Aquí y llevar'?'COMER AQUI Y PARA LLEVAR':o.tipo.toUpperCase()]);
+ L.push(['hs','Hora pedido: '+hhmm(o.ini||o.ts)]);
+ if(o.mod)L.push(['hs','MODIFICADO: '+hhmm(o.mod)]);
+ if(o.unom)L.push(['hs','Atendio: '+o.unom]);
+ if(o.cli)L.push(['hs','Cliente: '+o.cli]);
  L.push(['t',dash]);
  const itl=it=>{if(it.pup&&cfg.gig!=='no'){L.push(['giant',it.q+' '+(it.ab||abFor(it))+(it.masa?' '+it.masa.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase():'')]);L.push(['t',pad('',money(it.p*it.q))]);return}if(w<24){const amt=money(it.p*it.q);wrap(it.q+' '+it.n).forEach(x=>L.push(['t',x]));L.push(['t',pad(it.masa?'('+it.masa+')':'',amt)]);return}const name=it.q+' x '+it.n+(it.masa?' ('+it.masa+')':'');const amt=money(it.p*it.q);const parts=wrap(name,w-amt.length-1);parts.forEach((p,i)=>L.push(['t',i===parts.length-1?pad(p,amt):p]))};
  if(o.items.some(i=>i.dest)){[['Aquí','COMER AQUI'],['Llevar','PARA LLEVAR']].forEach(([d,h],k)=>{const its=o.items.filter(i=>i.dest===d);if(!its.length)return;if(k&&L[L.length-1][1]!==dash)L.push(['t','']);L.push(['bigl',h]);its.forEach(itl);const sub=its.reduce((a,i)=>a+i.p*i.q,0);L.push(['t',pad('Subtotal',money(sub))])})}
@@ -317,7 +319,7 @@ const GW=()=>Math.floor(BASE()/(+cfg.gig||4));
 const ABK={queso:'Q',revuelta:'R',revueltas:'R',chicharron:'CH',frijol:'F',frijoles:'F',loroco:'L',ayote:'A',jalapeno:'J',camaron:'CAM',pollo:'P',ajo:'AJ',mora:'M',espinaca:'E',hongos:'H',calabaza:'CA'};
 function abbr(n){return String(n).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().split(/\s+/).filter(w=>w&&!['con','de','y','la','el','del'].includes(w)).map(w=>ABK[w]||w[0].toUpperCase()).join('/')}
 function abFor(it){const f=it.pid&&find(it.pid);return (f&&f.it.ab)||abbr(it.n)}
-function linesText(L){return fit(L).map(([k,s])=>k==='giant'?wrap(s,GW()).map(x=>'\u0001'+x+'\u0002').join('\n'):k==='big'||k==='bigl'?wrap(s,TW()).map(x=>center(x.slice(0,TW()))).join('\n'):k==='c'?center(s):s).join('\n')}
+function linesText(L){return fit(L).filter(([k])=>k!=='logo').map(([k,s])=>k==='giant'?wrap(s,GW()).map(x=>'\u0001G'+x+'\u0002').join('\n'):k==='hs'?'\u0001S'+s+'\u0002':k==='hc'?'\u0001S'+center(s,BASE())+'\u0002':k==='hb'?'\u0001T'+center(s,BASE())+'\u0002':k==='big'||k==='bigl'?wrap(s,TW()).map(x=>center(x.slice(0,TW()))).join('\n'):k==='c'?center(s):s).join('\n')}
 
 /* ESC/POS */
 const CP850={'á':0xA0,'é':0x82,'í':0xA1,'ó':0xA2,'ú':0xA3,'ñ':0xA4,'Ñ':0xA5,'Á':0xB5,'É':0x90,'Í':0xD6,'Ó':0xE0,'Ú':0xE9,'ü':0x81,'Ü':0x9A,'¡':0xAD,'¿':0xA8};
@@ -326,13 +328,15 @@ function linesBytes(L){
  L=fit(L);
  const b=[0x1B,0x40]; if(cfg.tildes==='cp850')b.push(0x1B,0x74,2);
  const tsz=cfg.letra==='xxl'?0x22:0x11, sz=cfg.letra==='xxl'?0x22:cfg.letra==='xl'?0x11:cfg.letra==='grande'?0x01:0, bd=1;
- if(logo.ras&&L[0]&&L[0][0]==='big'){b.push(0x1B,0x61,1);for(const x of logo.ras)b.push(x);b.push(0x0A,0x1B,0x61,0)}
+ if(logo.ras&&L[0]&&(L[0][0]==='big'||L[0][0]==='logo')){b.push(0x1B,0x61,1);for(const x of logo.ras)b.push(x);b.push(0x0A,0x1B,0x61,0)}
  b.push(0x1D,0x21,sz,0x1B,0x45,bd);
  const w=W();
  for(const [k,s] of L){
   if(k==='big'||k==='bigl'){b.push(0x1B,0x61,1,0x1D,0x21,tsz,0x1B,0x45,1);for(const x of wrap(s,TW()))b.push(...enc(x.slice(0,TW())),0x0A);b.push(0x1D,0x21,sz,0x1B,0x45,bd,0x1B,0x61,0)}
   else if(k==='c'){b.push(0x1B,0x61,1,...enc(s),0x0A,0x1B,0x61,0)}
   else if(k==='bold'){b.push(0x1B,0x45,1,...enc(s),0x0A,0x1B,0x45,bd)}
+  else if(k==='logo'){}
+  else if(k==='hs'||k==='hc'||k==='hb'){b.push(0x1B,0x61,k==='hs'?0:1,0x1D,0x21,k==='hb'?0x01:0,0x1B,0x45,1,...enc(s),0x0A,0x1D,0x21,sz,0x1B,0x45,bd,0x1B,0x61,0)}
   else if(k==='giant'){const m=+cfg.gig||4,g=((m-1)<<4)|(m-1);b.push(0x1D,0x21,g,0x1B,0x45,1);for(const x of wrap(s,GW()))b.push(...enc(x),0x0A);b.push(0x1D,0x21,sz,0x1B,0x45,bd)}
   else b.push(...enc(s),0x0A);
  }
@@ -372,7 +376,7 @@ $('#logoFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new 
  im.onerror=()=>toast('No se pudo leer esa imagen');im.src=u;e.target.value=''};
 $('#logoTam').onchange=e=>{cfg.logoTam=e.target.value;save();buildLogo()};
 $('#logoDel').onclick=()=>{ls.set('logo','');buildLogo();toast('Logo quitado')};
-const tkHtml=t=>`<div class="tk s-${cfg.letra}">${logo.prev?`<img src="${logo.prev}" alt="" style="display:block;margin:0 auto 6px;width:${+cfg.logoTam||60}%">`:''}${esc(t).replace(/\u0001(.*?)\u0002/g,(_,x)=>`<span class="gi" style="font-size:${12*(+cfg.gig||4)}px">${x}</span>`)}</div>`;
+const tkHtml=t=>`<div class="tk s-${cfg.letra}">${logo.prev?`<img src="${logo.prev}" alt="" style="display:block;margin:0 auto 6px;width:${+cfg.logoTam||60}%">`:''}${esc(t).replace(/\u0001(.)(.*?)\u0002/g,(_,m,x)=>m==="G"?`<span class="gi" style="font-size:${12*(+cfg.gig||4)}px">${x}</span>`:`<span style="display:inline-block;font-size:${m==="T"?"16px;transform:scaleY(1.4);transform-origin:bottom":"12px"};font-weight:700;line-height:1.3">${x}</span>`)}</div>`;
 
 /* Bluetooth */
 const SVCS=['000018f0-0000-1000-8000-00805f9b34fb','e7810a71-73ae-499d-8c15-faa9aef0c3f2','49535343-fe7d-4ae5-8fa9-9fafd205e455','0000ff00-0000-1000-8000-00805f9b34fb','0000ffe0-0000-1000-8000-00805f9b34fb','0000fee7-0000-1000-8000-00805f9b34fb','0000ae30-0000-1000-8000-00805f9b34fb','0000ffb0-0000-1000-8000-00805f9b34fb'];
@@ -402,7 +406,7 @@ async function printBytes(bytes,text){
  try{await sendBT(bytes);toast('Ticket enviado a la impresora')}
  catch(e){
   const why=e.message==='nobt'?'Este navegador no deja usar Bluetooth aquí. Abre la app en Chrome de Android (fuera de Claude) o usa el modo RawBT en Impresora.':(e.name==='NotFoundError'?'No se eligió impresora.':'No se pudo imprimir: '+e.message);
-  dialog(`<h3>Vista del ticket</h3><p class="muted">${esc(why)}</p>${tkHtml(text)}`,[['Copiar texto','o',()=>{navigator.clipboard?.writeText(text.replace(/[\u0001\u0002]/g,'')).then(()=>toast('Copiado'),()=>{});return false}],['Cerrar','']]);
+  dialog(`<h3>Vista del ticket</h3><p class="muted">${esc(why)}</p>${tkHtml(text)}`,[['Copiar texto','o',()=>{navigator.clipboard?.writeText(text.replace(/\u0001.|\u0002/g,'')).then(()=>toast('Copiado'),()=>{});return false}],['Cerrar','']]);
  }
 }
 function renderBt(){$('#btStat').textContent=!btOK()?'Este navegador no permite Bluetooth directo. Usa Chrome en Android abriendo el archivo de la app, o el modo RawBT.':(chr&&dev?.gatt?.connected?'Conectada: '+(dev.name||'impresora'):dev?'Elegida: '+(dev.name||'impresora')+' (se conecta al imprimir)':'Sin impresora conectada.')}
@@ -534,6 +538,7 @@ function renderUsers(){
  $$('.udel').forEach(b=>b.onclick=()=>{const u=users.find(x=>x.id===b.dataset.id);dialog(`<h3>¿Borrar a ${esc(fullName(u))}?</h3><p class="muted">Sus pedidos se quedan guardados en Ventas.</p>`,[['Cancelar','o'],['Borrar','r',()=>{users=users.filter(x=>x!==u);saveU();renderUsers()}]])});
 }
 $('#uAdd').onclick=()=>dialog(`<h3>Agregar usuario</h3>${fld('dN','Nombre')}${fld('dA','Apellido')}${fld('dP','Contraseña','password')}${fld('dP2','Repite la contraseña','password')}`,[['Cancelar','o'],['Agregar','',()=>{const e=(regs().length>=MAXU?'Ya hay 4 usuarios.':'')||nameErr(val('dN'),val('dA'))||pwErr(val('dP'),val('dP2'));if(e){toast(e);return false}const id=uid(),u={id,nom:val('dN'),ape:val('dA'),rol:'user',h:''};const pw=val('dP');hash(pw,id).then(h=>{u.h=h;users.push(u);saveU();renderUsers();toast('Usuario agregado')})}]]);
+$('#uZero').onclick=()=>dialog(`<h3>¿Borrar todas las ventas?</h3><p>Se borran los ${orders.length} pedidos guardados y la numeración vuelve a empezar en #1. Los usuarios, contraseñas, menú y precios se quedan igual.</p><p class="muted">Esto no se puede deshacer. Si quieres guardar una copia antes, usa Copiar respaldo.</p>`,[['Cancelar','o'],['Sí, borrar ventas','r',()=>{orders=[];seq={d:today(),n:0};save();resetCart();renderUsers();toast('Ventas borradas. El próximo pedido es el #1')}]]);
 $('#uCode').onclick=()=>{const a=users.find(u=>u.rol==='admin'),rc=rcode();hash(rc,a.id+'rc').then(h=>{a.rch=h;saveU();dialog(`<h3>Nuevo código de recuperación</h3><p>El código anterior ya no sirve. Anota este:</p><p style="font-size:40px;font-weight:800;letter-spacing:.1em;text-align:center">${rc}</p>`,[['Listo','']])})};
 $('#uBak').onclick=()=>{const t=JSON.stringify({v:1,menu,cfg,orders,users,seq});navigator.clipboard?.writeText(t).then(()=>toast('Respaldo copiado. Pégalo en un mensaje o nota para guardarlo.',4000),()=>dialog('<h3>Copia este texto</h3><textarea rows="8">'+esc(t)+'</textarea>',[['Cerrar','']]))};
 $('#uRes').onclick=()=>dialog('<h3>Restaurar respaldo</h3><p class="muted">Pega el texto del respaldo. Esto reemplaza el menú, las ventas y los usuarios de este teléfono.</p><textarea id="resT" rows="8"></textarea>',[['Cancelar','o'],['Restaurar','r',()=>{try{const b=JSON.parse($('#resT').value);if(!b||!Array.isArray(b.menu)||!Array.isArray(b.orders)||!Array.isArray(b.users))throw 0;menu=b.menu;cfg=Object.assign(cfg,b.cfg||{});orders=b.orders;users=b.users;addUl();seq=b.seq||seq;save();saveU();toast('Respaldo restaurado');setTimeout(()=>{me=null;ls.set('sess','');showLogin()},600)}catch(e){toast('Ese texto no es un respaldo válido');return false}}]]);
