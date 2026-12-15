@@ -105,6 +105,7 @@ body.noadm .adm{display:none!important}
       <input id="paga" type="number" inputmode="decimal" step="0.01" placeholder="$0.00" style="margin-top:6px">
       <p id="cambio" class="muted"></p>
       <textarea id="nota" rows="2" placeholder="Nota (sin curtido, extra salsa…)" style="margin-bottom:8px"></textarea>
+      <button class="btn w" id="resumen" style="margin-bottom:8px">Ver orden completa</button>
       <button class="btn y w" id="cobrar">Cobrar e imprimir ticket</button>
       <div class="row" style="margin-top:8px"><button class="btn o" id="guardar" style="flex:1">Solo guardar</button><button class="btn o" id="limpiar" style="flex:1">Vaciar</button></div>
     </div>
@@ -253,7 +254,20 @@ function renderCart(){
 }
 function cambio(){const t=total(),p=parseFloat($('#paga').value);$('#cambio').innerHTML=p>0?(p>=t?`Cambio: <b style="font-size:20px;color:var(--ok)">${money(p-t)}</b>`:`Faltan ${money(t-p)}`):''}
 $('#paga').oninput=cambio;
-$('#verCarro').onclick=()=>$('#cartBox').scrollIntoView({behavior:'smooth'});
+function showResumen(){
+ if(!cart.length){toast('Todavía no hay productos en el pedido');return}
+ const t=total(),mixed=cart.some(l=>l.dest);
+ const row=l=>`<div style="display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line);font-size:20px"><b style="font-size:24px;min-width:34px">${l.q}</b><span><b>${esc(l.n)}</b>${l.masa?` <span style="color:var(--mut)">(${esc(l.masa)})</span>`:''}</span><span>${money(l.p*l.q)}</span></div>`;
+ const body=mixed?['Aquí','Llevar'].map(d=>{const ls_=cart.filter(l=>l.dest===d);return ls_.length?`<h3 style="margin:12px 0 0;font-size:18px">${d==='Aquí'?'Comer aquí':'Para llevar'}</h3>`+ls_.map(row).join(''):''}).join(''):cart.map(row).join('');
+ const pup=cart.filter(l=>l.pup).reduce((a,l)=>a+l.q,0);
+ const cli=$('#cli').value.trim(),nota=$('#nota').value.trim();
+ const qs=[...new Set([Math.ceil(t),5,10,20].filter(v=>v>=t&&t>0))].slice(0,4);
+ dialog(`<h3 style="margin:0">Pedido #${$('#num').textContent}${cli?' · '+esc(cli):''}</h3><p class="muted" style="margin:4px 0 6px">${esc(tipo)} · ${pup} pupusa${pup===1?'':'s'}</p>${body}${nota?`<p style="font-size:18px"><b>Nota:</b> ${esc(nota)}</p>`:''}<div class="tot" style="font-size:32px"><span>Total</span><span>${money(t)}</span></div><label for="rPaga">Paga con</label><div class="row">${qs.map(v=>`<button class="btn o rq" data-v="${v}" style="flex:1;padding:8px">${money(v)}</button>`).join('')}</div><input id="rPaga" type="number" inputmode="decimal" step="0.01" placeholder="$0.00" style="margin-top:6px" value="${esc($('#paga').value)}"><p id="rCambio" style="font-size:22px;margin:8px 0 0"></p>`,
+  [['Seguir agregando','o',()=>{$('#paga').value=$('#rPaga').value;cambio()}],['Solo guardar','o',()=>{$('#paga').value=$('#rPaga').value;setTimeout(()=>$('#guardar').click(),0)}],['Cobrar e imprimir','y',()=>{$('#paga').value=$('#rPaga').value;setTimeout(()=>$('#cobrar').click(),0)}]]);
+ const rc=()=>{const p=parseFloat($('#rPaga').value);$('#rCambio').innerHTML=p>0?(p>=t?`Cambio: <b style="color:var(--ok)">${money(p-t)}</b>`:`Faltan <b style="color:var(--red)">${money(t-p)}</b>`):''};
+ $('#rPaga').oninput=rc;$$('.rq').forEach(b=>b.onclick=()=>{$('#rPaga').value=b.dataset.v;rc()});rc();
+}
+$('#verCarro').onclick=showResumen;$('#resumen').onclick=showResumen;
 $('#editCancel').onclick=()=>{resetCart();startOrder()};
 $('#limpiar').onclick=()=>{if(!cart.length)return;dialog('<h3>¿Vaciar el pedido?</h3>',[['Cancelar','o'],['Vaciar','r',()=>resetCart()]])};
 let editing=null;
