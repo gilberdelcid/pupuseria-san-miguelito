@@ -158,7 +158,9 @@ body.noadm .adm{display:none!important}
     <label for="nNeg">Nombre del negocio</label><input id="nNeg">
     <label for="nDir" style="margin-top:8px">Dirección</label><input id="nDir">
     <label for="nTel" style="margin-top:8px">Teléfono</label><input id="nTel">
-    <label for="nPie" style="margin-top:8px">Mensaje al final</label><input id="nPie"></div>
+    <label for="nPie" style="margin-top:8px">Mensaje al final (déjalo vacío para no imprimirlo)</label><input id="nPie">
+    <label style="display:flex;gap:8px;align-items:center;margin-top:10px;color:var(--ink)"><input type="checkbox" id="cLogo" style="width:22px;min-height:22px"> Imprimir el logo arriba del ticket</label>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:6px;color:var(--ink)"><input type="checkbox" id="cNom" style="width:22px;min-height:22px"> Imprimir nombre, dirección y teléfono</label></div>
   </div>
 </section>
 
@@ -202,6 +204,7 @@ const MENU0=[
 
 let menu=ls.get('menu',null)||MENU0;
 let cfg=Object.assign({neg:'Pupusería San Miguelito',dir:'',tel:'',pie:'¡Gracias por su compra!',ancho:'32',tildes:'quitar',modo:'bt',copias:'1',letra:'xl',gig:'4',logoTam:'85',arroz:'0.10'},ls.get('cfg',{}));
+if(!cfg.m2){cfg.logoOn=false;cfg.nomOn=false;cfg.pie='';cfg.m2=1;try{localStorage.setItem('psm_cfg',JSON.stringify(cfg))}catch(e){}}
 if(!cfg.m1){if(cfg.logoTam==='85')cfg.logoTam='60';cfg.m1=1;try{localStorage.setItem('psm_cfg',JSON.stringify(cfg))}catch(e){}}
 let orders=ls.get('orders',[]);
 let seq=ls.get('seq',{d:today(),n:0});
@@ -292,12 +295,10 @@ const wrap=(s,w=W())=>{const out=[];let cur='';for(const word of String(s).split
 const fdate=ts=>{const d=new Date(ts);return d.toLocaleDateString('es-SV',{day:'2-digit',month:'2-digit',year:'numeric'})+' '+d.toLocaleTimeString('es-SV',{hour:'2-digit',minute:'2-digit'})};
 function ticketLines(o){
  const w=W(),L=[],dash='-'.repeat(w);
- L.push(['logo','']);if(!logo.ras)L.push(['hb',cfg.neg]);
- if(cfg.dir)L.push(['hc',cfg.dir]);
- if(cfg.tel)L.push(['hc','Tel. '+cfg.tel]);
- L.push(['t',dash]);
- L.push(['bigl','PEDIDO #'+o.num]);
- L.push(['hs','Fecha: '+fdate(o.ts)]);L.push(['bold',o.tipo==='Aquí y llevar'?'COMER AQUI Y PARA LLEVAR':o.tipo.toUpperCase()]);
+ if(cfg.logoOn)L.push(['logo','']);if(cfg.nomOn&&!(cfg.logoOn&&logo.ras))L.push(['hb',cfg.neg]);if(cfg.nomOn){if(cfg.dir)L.push(['hc',cfg.dir]);if(cfg.tel)L.push(['hc','Tel. '+cfg.tel])}
+ if(L.length)L.push(['t',dash]);
+ L.push(['hc','PEDIDO #'+o.num]);
+ L.push(['hs','Fecha: '+fdate(o.ts)]);L.push(['hs',o.tipo==='Aquí y llevar'?'COMER AQUI Y PARA LLEVAR':o.tipo.toUpperCase()]);
  L.push(['hs','Hora pedido: '+hhmm(o.ini||o.ts)]);
  if(o.mod)L.push(['hs','MODIFICADO: '+hhmm(o.mod)]);
  if(o.unom)L.push(['hs','Atendio: '+o.unom]);
@@ -311,7 +312,7 @@ function ticketLines(o){
  if(o.paga){L.push(['t',pad('Efectivo',money(o.paga))]);L.push(['t',pad('Cambio',money(o.paga-o.total))])}
  const pup=o.items.filter(i=>i.pup).reduce((a,i)=>a+i.q,0);if(pup)L.push(['t','Pupusas: '+pup]);
  if(o.nota){L.push(['t',dash]);wrap('Nota: '+o.nota).forEach(x=>L.push(['bold',x]))}
- L.push(['t','']);if(cfg.pie)wrap(cfg.pie).forEach(x=>L.push(['c',x]));
+ if(cfg.pie){L.push(['t','']);wrap(cfg.pie).forEach(x=>L.push(['c',x]))}
  return L;
 }
 function ticketText(o){return linesText(ticketLines(o))}
@@ -328,7 +329,7 @@ function linesBytes(L){
  L=fit(L);
  const b=[0x1B,0x40]; if(cfg.tildes==='cp850')b.push(0x1B,0x74,2);
  const tsz=cfg.letra==='xxl'?0x22:0x11, sz=cfg.letra==='xxl'?0x22:cfg.letra==='xl'?0x11:cfg.letra==='grande'?0x01:0, bd=1;
- if(logo.ras&&L[0]&&(L[0][0]==='big'||L[0][0]==='logo')){b.push(0x1B,0x61,1);for(const x of logo.ras)b.push(x);b.push(0x0A,0x1B,0x61,0)}
+ if(logo.ras&&L[0]&&((L[0][0]==='big'&&cfg.logoOn)||L[0][0]==='logo')){b.push(0x1B,0x61,1);for(const x of logo.ras)b.push(x);b.push(0x0A,0x1B,0x61,0)}
  b.push(0x1D,0x21,sz,0x1B,0x45,bd);
  const w=W();
  for(const [k,s] of L){
@@ -376,7 +377,7 @@ $('#logoFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new 
  im.onerror=()=>toast('No se pudo leer esa imagen');im.src=u;e.target.value=''};
 $('#logoTam').onchange=e=>{cfg.logoTam=e.target.value;save();buildLogo()};
 $('#logoDel').onclick=()=>{ls.set('logo','');buildLogo();toast('Logo quitado')};
-const tkHtml=t=>`<div class="tk s-${cfg.letra}">${logo.prev?`<img src="${logo.prev}" alt="" style="display:block;margin:0 auto 6px;width:${+cfg.logoTam||60}%">`:''}${esc(t).replace(/\u0001(.)(.*?)\u0002/g,(_,m,x)=>m==="G"?`<span class="gi" style="font-size:${12*(+cfg.gig||4)}px">${x}</span>`:`<span style="display:inline-block;font-size:${m==="T"?"16px;transform:scaleY(1.4);transform-origin:bottom":"12px"};font-weight:700;line-height:1.3">${x}</span>`)}</div>`;
+const tkHtml=t=>`<div class="tk s-${cfg.letra}">${logo.prev&&cfg.logoOn?`<img src="${logo.prev}" alt="" style="display:block;margin:0 auto 6px;width:${+cfg.logoTam||60}%">`:''}${esc(t).replace(/\u0001(.)(.*?)\u0002/g,(_,m,x)=>m==="G"?`<span class="gi" style="font-size:${12*(+cfg.gig||4)}px">${x}</span>`:`<span style="display:inline-block;font-size:${m==="T"?"16px;transform:scaleY(1.4);transform-origin:bottom":"12px"};font-weight:700;line-height:1.3">${x}</span>`)}</div>`;
 
 /* Bluetooth */
 const SVCS=['000018f0-0000-1000-8000-00805f9b34fb','e7810a71-73ae-499d-8c15-faa9aef0c3f2','49535343-fe7d-4ae5-8fa9-9fafd205e455','0000ff00-0000-1000-8000-00805f9b34fb','0000ffe0-0000-1000-8000-00805f9b34fb','0000fee7-0000-1000-8000-00805f9b34fb','0000ae30-0000-1000-8000-00805f9b34fb','0000ffb0-0000-1000-8000-00805f9b34fb'];
@@ -414,7 +415,7 @@ $('#conectar').onclick=async()=>{if(cfg.modo==='rawbt'){toast('En modo RawBT la 
 $('#prueba').onclick=()=>{const L=[['big',cfg.neg],['c','Prueba de impresion'],['t','-'.repeat(W())],['t',pad('Queso x 3',money(2.25))],['bold',pad('TOTAL',money(2.25))],['c','áéíóú ñ ¡Listo!']];printBytes(linesBytes(L),linesText(L))};
 
 /* config */
-function renderCfg(){[['nNeg','neg'],['nDir','dir'],['nTel','tel'],['nPie','pie'],['ancho','ancho'],['tildes','tildes'],['modo','modo'],['copias','copias']].forEach(([id,k])=>{const e=$('#'+id);e.value=cfg[k];e.onchange=e.oninput=()=>{cfg[k]=e.value;save();$('#hName').textContent=cfg.neg||'Pupusería';if(k==='ancho'){buildLogo();setTimeout(renderLetra,100)}}});renderBt();renderLetra()}
+function renderCfg(){[['cLogo','logoOn'],['cNom','nomOn']].forEach(([id,k])=>{const e=$('#'+id);e.checked=!!cfg[k];e.onchange=()=>{cfg[k]=e.checked;save()}});[['nNeg','neg'],['nDir','dir'],['nTel','tel'],['nPie','pie'],['ancho','ancho'],['tildes','tildes'],['modo','modo'],['copias','copias']].forEach(([id,k])=>{const e=$('#'+id);e.value=cfg[k];e.onchange=e.oninput=()=>{cfg[k]=e.value;save();$('#hName').textContent=cfg.neg||'Pupusería';if(k==='ancho'){buildLogo();setTimeout(renderLetra,100)}}});renderBt();renderLetra()}
 const muestraL=()=>ticketLines({num:12,ts:Date.now(),ini:Date.now(),cli:'Doña Marta',tipo:'Aquí y llevar',nota:'Sin curtido',items:[{n:'Queso',p:0.75,q:3,masa:'Maíz',dest:'Aquí',pup:true},{n:'Revueltas',p:0.75,q:2,masa:'Arroz',dest:'Aquí',pup:true},{n:'Horchata',p:1,q:1,masa:'',dest:'Aquí'},{n:'Frijol con queso',p:0.75,q:4,masa:'Maíz',dest:'Llevar',pup:true}],total:6.25,paga:10});
 function renderLetra(){$('#gig').value=cfg.gig;$$('#letraSeg button').forEach(b=>b.classList.toggle('on',b.dataset.l===cfg.letra));$('#muestra').innerHTML=tkHtml(linesText(muestraL()))}
 $$('#letraSeg button').forEach(b=>b.onclick=()=>{cfg.letra=b.dataset.l;save();renderLetra()});
