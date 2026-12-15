@@ -398,7 +398,7 @@ async function sendBT(bytes){
 }
 function b64(bytes){let s='';bytes.forEach(x=>s+=String.fromCharCode(x));return btoa(s)}
 async function printBytes(bytes,text){
- if(cfg.modo==='rawbt'){location.href='rawbt:base64,'+b64(bytes);return}
+ if(cfg.modo==='rawbt'){location.href='intent:base64,'+b64(bytes)+'#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;';return}
  try{await sendBT(bytes);toast('Ticket enviado a la impresora')}
  catch(e){
   const why=e.message==='nobt'?'Este navegador no deja usar Bluetooth aquí. Abre la app en Chrome de Android (fuera de Claude) o usa el modo RawBT en Impresora.':(e.name==='NotFoundError'?'No se eligió impresora.':'No se pudo imprimir: '+e.message);
