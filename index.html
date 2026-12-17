@@ -313,12 +313,10 @@ function ticketLines(o){
  if(cfg.logoOn)L.push(['logo','']);if(cfg.nomOn&&!(cfg.logoOn&&logo.ras))L.push(['hb',cfg.neg]);if(cfg.nomOn){if(cfg.dir)L.push(['hc',cfg.dir]);if(cfg.tel)L.push(['hc','Tel. '+cfg.tel])}
  if(L.length)L.push(['t',dash]);
  L.push(['hc','PEDIDO #'+o.num]);
- L.push(['hs','Fecha: '+fdate(o.ts)]);
- L.push(['hs','Hora pedido: '+hhmm(o.ini||o.ts)]);
- if(o.mod)L.push(['hs','MODIFICADO: '+hhmm(o.mod)]);
- if(o.unom)L.push(['hs','Atendio: '+o.unom]);
  if(o.cli)L.push(['bold',o.cli.toUpperCase()]);
+ L.push(['bold',hhmm(o.ini||o.ts).toUpperCase()]);
  L.push(['bold',o.tipo==='Aquí y llevar'?'AQUI Y LLEVAR':o.tipo==='Para llevar'?'PARA LLEVAR':'COMER AQUI']);
+ if(o.mod)L.push(['hs','MODIFICADO: '+hhmm(o.mod)]);
  L.push(['t',dash]);
  const itl=it=>{if(it.pup&&cfg.gig!=='no'){L.push(['giant',it.q+' '+(it.ab||abFor(it))+(it.masa?' '+it.masa.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase():'')]);L.push(['t',pad('',money(it.p*it.q))]);return}if(w<24){const amt=money(it.p*it.q);wrap(it.q+' '+it.n).forEach(x=>L.push(['t',x]));L.push(['t',pad(it.masa?'('+it.masa+')':'',amt)]);return}const name=it.q+' x '+it.n+(it.masa?' ('+it.masa+')':'');const amt=money(it.p*it.q);const parts=wrap(name,w-amt.length-1);parts.forEach((p,i)=>L.push(['t',i===parts.length-1?pad(p,amt):p]))};
  if(o.items.some(i=>i.dest)){[['Aquí','COMER AQUI'],['Llevar','PARA LLEVAR']].forEach(([d,h],k)=>{const its=o.items.filter(i=>i.dest===d);if(!its.length)return;if(k&&L[L.length-1][1]!==dash)L.push(['t','']);L.push(['bigl',h]);its.forEach(itl);const sub=its.reduce((a,i)=>a+i.p*i.q,0);L.push(['t',pad('Subtotal',money(sub))])})}
