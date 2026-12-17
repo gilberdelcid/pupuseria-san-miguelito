@@ -233,13 +233,28 @@ $$('#tipo button').forEach(b=>b.onclick=()=>setTipo(b.dataset.v));
 
 function lineName(l){return l.n+(l.masa?' ('+l.masa+')':'')}
 function renderCats(){
- $('#cats').innerHTML=menu.map(c=>`<h2>${esc(c.cat)}</h2><div class="grid">${c.items.map(it=>{const q=cart.filter(l=>l.pid===it.id&&(!c.masa||l.masa===masa)&&(tipo!==MIX||l.dest===dest)).reduce((a,l)=>a+l.q,0);return `<button class="prod${q?' sel':''}" data-id="${esc(it.id)}"><b>${esc(it.n)}</b><span>${money(it.p+(c.masa&&masa==='Arroz'?XA():0))}</span>${q?`<i>${q}</i>`:''}</button>`}).join('')}</div>`).join('');
+ $('#cats').innerHTML=menu.map(c=>`<h2>${esc(c.cat)}</h2><div class="grid">${c.items.map(it=>{const q=cart.filter(l=>l.pid===it.id&&(!c.masa||l.masa===masa)&&(tipo!==MIX||l.dest===dest)).reduce((a,l)=>a+l.q,0);return `<button class="prod${q?' sel':''}" data-id="${esc(it.id)}"><b>${esc(it.n)}</b><span>${money(it.p+(c.masa&&masa==='Arroz'?XAc(c):0))}</span>${q?`<i>${q}</i>`:''}</button>`}).join('')}</div>`).join('');
  $$('.prod').forEach(b=>b.onclick=()=>add(b.dataset.id));
 }
 function find(pid){for(const c of menu)for(const it of c.items)if(it.id===pid)return{c,it};return null}
 const XA=()=>Math.max(0,parseFloat(cfg.arroz)||0);
+const nrm=x=>String(x).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+const XAc=c=>c&&c.xa!=null&&c.xa!==''?Math.max(0,parseFloat(c.xa)||0):XA();
+function migrar(m){
+ if(!Array.isArray(m)||m.some(c=>nrm(c.cat)==='especialidades'))return m;
+ const pc=m.filter(c=>c.masa);const base=pc[0]||{id:uid(),cat:'Pupusas',masa:true,items:[]};if(!pc.length)m.unshift(base);
+ if(nrm(base.cat)==='pupusas')base.cat='Pupusas regulares';
+ const SP=[['Ayote',x=>/ayote/.test(x),''],['Mora',x=>/mora/.test(x),''],['Chicharrón',x=>/chicharr?on/.test(x)&&!/queso/.test(x),'CH'],['Chicharrón con queso',x=>/chicharr?on/.test(x)&&/queso/.test(x),'CH/Q'],['Solo frijol',x=>/^(solo )?frijol(es)?$/.test(x),'F'],['Chipilín',x=>/chipilin/.test(x),'CHP'],['Papelillo',x=>/papelillo/.test(x),'PAP'],['Cochinito',x=>/cochinito/.test(x),'COCH']];
+ const SU=[['Pollo',x=>/pollo/.test(x),'P'],['Camarón',x=>/camaron/.test(x),'CAM']];
+ const take=(list,price)=>list.map(([n,t,ab])=>{let it=null;for(const c of pc){const i=c.items.findIndex(z=>t(nrm(z.n)));if(i>=0){it=c.items.splice(i,1)[0];break}}it=it||{id:uid(),n};it.p=price;if(ab)it.ab=ab;return it});
+ const esp={id:uid(),cat:'Especialidades',masa:true,xa:'0',items:take(SP,1)};
+ const sup={id:uid(),cat:'Super especialidades',masa:true,xa:'0.10',items:take(SU,1.5)};
+ const at=m.indexOf(base)+1;m.splice(at,0,esp,sup);return m;
+}
+menu=migrar(menu);try{localStorage.setItem('psm_menu',JSON.stringify(menu))}catch(e){}
+
 $('#xArroz').value=XA().toFixed(2);$('#xArroz').oninput=e=>{cfg.arroz=e.target.value;save()};
-function add(pid){const f=find(pid);if(!f)return;const m=f.c.masa?masa:'',d=tipo===MIX?dest:'';let l=cart.find(x=>x.pid===pid&&x.masa===m&&(x.dest||'')===d);if(l)l.q++;else cart.push({pid,n:f.it.n,p:Math.round((f.it.p+(m==='Arroz'?XA():0))*100)/100,masa:m,dest:d,q:1,pup:!!f.c.masa});if(navigator.vibrate)try{navigator.vibrate(15)}catch(e){};renderCart()}
+function add(pid){const f=find(pid);if(!f)return;const m=f.c.masa?masa:'',d=tipo===MIX?dest:'';let l=cart.find(x=>x.pid===pid&&x.masa===m&&(x.dest||'')===d);if(l)l.q++;else cart.push({pid,n:f.it.n,p:Math.round((f.it.p+(m==='Arroz'?XAc(f.c):0))*100)/100,masa:m,dest:d,q:1,pup:!!f.c.masa});if(navigator.vibrate)try{navigator.vibrate(15)}catch(e){};renderCart()}
 const total=()=>cart.reduce((a,l)=>a+l.p*l.q,0);
 function renderCart(){
  const eo=editing&&orders.find(x=>x.id===editing);$('#num').textContent=eo?eo.num:nextNum();$('#editBar').style.display=eo?'flex':'none';$('#cobrar').textContent=eo?'Guardar cambios e imprimir':'Cobrar e imprimir ticket';$('#guardar').textContent=eo?'Guardar sin imprimir':'Solo guardar';
@@ -332,7 +347,7 @@ function ticketLines(o){
 function ticketText(o){return linesText(ticketLines(o))}
 const GW=()=>Math.floor(BASE()/(+cfg.gig||4));
 const ABK={queso:'Q',revuelta:'R',revueltas:'R',chicharron:'CH',frijol:'F',frijoles:'F',loroco:'L',ayote:'A',jalapeno:'J',camaron:'CAM',pollo:'P',ajo:'AJ',mora:'M',espinaca:'E',hongos:'H',calabaza:'CA'};
-function abbr(n){return String(n).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().split(/\s+/).filter(w=>w&&!['con','de','y','la','el','del'].includes(w)).map(w=>ABK[w]||w[0].toUpperCase()).join('/')}
+function abbr(n){return String(n).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().split(/\s+/).filter(w=>w&&!['con','de','y','la','el','del','solo'].includes(w)).map(w=>ABK[w]||w[0].toUpperCase()).join('/')}
 function abFor(it){const f=it.pid&&find(it.pid);return (f&&f.it.ab)||abbr(it.n)}
 function linesText(L){return fit(L).filter(([k])=>k!=='logo').map(([k,s])=>k==='giant'?wrap(s,GW()).map(x=>'\u0001G'+x+'\u0002').join('\n'):k==='hs'?'\u0001S'+s+'\u0002':k==='hc'?'\u0001S'+center(s,BASE())+'\u0002':k==='hb'?'\u0001T'+center(s,BASE())+'\u0002':k==='big'||k==='bigl'?wrap(s,TW()).map(x=>center(x.slice(0,TW()))).join('\n'):k==='c'?center(s):s).join('\n')}
 
@@ -438,10 +453,11 @@ $('#prueba2').onclick=()=>{const L=muestraL();printBytes(linesBytes(L),linesText
 
 /* menu editor */
 function renderEd(){
- $('#ed').innerHTML=menu.map((c,ci)=>`<div class="cart" style="margin-bottom:12px"><div class="ed"><input data-c="${ci}" class="cn" value="${esc(c.cat)}" aria-label="Nombre de categoría" style="font-weight:700"><label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" class="cm" data-c="${ci}" ${c.masa?'checked':''} style="width:20px;min-height:20px"> Masa</label><button class="ib dc" data-c="${ci}" aria-label="Borrar categoría">×</button></div>${c.items.map((it,ii)=>`<div class="ed${c.masa?' m':''}"><input class="in" data-c="${ci}" data-i="${ii}" value="${esc(it.n)}" aria-label="Producto">${c.masa?`<input class="ia" data-c="${ci}" data-i="${ii}" value="${esc(it.ab||abbr(it.n))}" aria-label="Iniciales" style="text-transform:uppercase;font-weight:700">`:''}<input class="ip" data-c="${ci}" data-i="${ii}" type="number" inputmode="decimal" step="0.05" value="${it.p}" aria-label="Precio"><button class="ib di" data-c="${ci}" data-i="${ii}" aria-label="Borrar producto">×</button></div>`).join('')}<button class="btn o ai" data-c="${ci}">+ Producto</button></div>`).join('');
+ $('#ed').innerHTML=menu.map((c,ci)=>`<div class="cart" style="margin-bottom:12px"><div class="ed"><input data-c="${ci}" class="cn" value="${esc(c.cat)}" aria-label="Nombre de categoría" style="font-weight:700"><label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" class="cm" data-c="${ci}" ${c.masa?'checked':''} style="width:20px;min-height:20px"> Masa</label><button class="ib dc" data-c="${ci}" aria-label="Borrar categoría">×</button></div>${c.masa?`<label style="display:flex;gap:8px;align-items:center;margin:0 0 8px">Extra por arroz en esta categoría <input class="cx" data-c="${ci}" type="number" inputmode="decimal" step="0.05" min="0" value="${esc(XAc(c).toFixed(2))}" style="max-width:110px"></label>`:''}${c.items.map((it,ii)=>`<div class="ed${c.masa?' m':''}"><input class="in" data-c="${ci}" data-i="${ii}" value="${esc(it.n)}" aria-label="Producto">${c.masa?`<input class="ia" data-c="${ci}" data-i="${ii}" value="${esc(it.ab||abbr(it.n))}" aria-label="Iniciales" style="text-transform:uppercase;font-weight:700">`:''}<input class="ip" data-c="${ci}" data-i="${ii}" type="number" inputmode="decimal" step="0.05" value="${it.p}" aria-label="Precio"><button class="ib di" data-c="${ci}" data-i="${ii}" aria-label="Borrar producto">×</button></div>`).join('')}<button class="btn o ai" data-c="${ci}">+ Producto</button></div>`).join('');
  const C=e=>menu[+e.dataset.c];
  $$('.cn').forEach(e=>e.oninput=()=>{C(e).cat=e.value;save()});
  $$('.cm').forEach(e=>e.onchange=()=>{C(e).masa=e.checked;save()});
+ $$('.cx').forEach(e=>e.oninput=()=>{C(e).xa=e.value;save()});
  $$('.in').forEach(e=>e.oninput=()=>{C(e).items[+e.dataset.i].n=e.value;save()});
  $$('.ia').forEach(e=>e.oninput=()=>{C(e).items[+e.dataset.i].ab=e.value.trim().toUpperCase();save()});
  $$('.ip').forEach(e=>e.oninput=()=>{C(e).items[+e.dataset.i].p=Math.max(0,parseFloat(e.value)||0);save()});
@@ -451,7 +467,7 @@ function renderEd(){
 }
 $('#addCat').onclick=()=>{menu.push({id:uid(),cat:'Nueva categoría',items:[]});save();renderEd()};
 $('#expMenu').onclick=()=>{const t=JSON.stringify(menu);navigator.clipboard?.writeText(t).then(()=>toast('Menú copiado. Pégalo en otro teléfono con "Pegar menú".',3500),()=>dialog('<h3>Copia este texto</h3><textarea rows="8">'+esc(t)+'</textarea>',[['Cerrar','']]))};
-$('#impMenu').onclick=()=>dialog('<h3>Pegar menú</h3><p class="muted">Pega aquí el texto copiado de otro teléfono.</p><textarea id="impT" rows="8"></textarea>',[['Cancelar','o'],['Usar este menú','',()=>{try{const m=JSON.parse($('#impT').value);if(!Array.isArray(m))throw 0;menu=m.map(c=>({id:c.id||uid(),cat:String(c.cat||''),masa:!!c.masa,items:(c.items||[]).map(i=>({id:i.id||uid(),n:String(i.n||''),p:+i.p||0}))}));save();renderEd();toast('Menú cargado')}catch(e){toast('Ese texto no es un menú válido');return false}}]]);
+$('#impMenu').onclick=()=>dialog('<h3>Pegar menú</h3><p class="muted">Pega aquí el texto copiado de otro teléfono.</p><textarea id="impT" rows="8"></textarea>',[['Cancelar','o'],['Usar este menú','',()=>{try{const m=JSON.parse($('#impT').value);if(!Array.isArray(m))throw 0;menu=migrar(m.map(c=>({id:c.id||uid(),cat:String(c.cat||''),masa:!!c.masa,xa:c.xa,items:(c.items||[]).map(i=>({id:i.id||uid(),n:String(i.n||''),p:+i.p||0,ab:i.ab}))})));save();renderEd();toast('Menú cargado')}catch(e){toast('Ese texto no es un menú válido');return false}}]]);
 
 /* ventas */
 function vis(o){if(!isAdm())return !!me&&o.uid===me.id;const f=$('#fUser').value||'all';return f==='all'||(f==='none'?!o.uid:o.uid===f)}
@@ -557,7 +573,7 @@ $('#uZero').onclick=()=>dialog(`<h3>¿Borrar todas las ventas?</h3><p>Se borran 
 $('#uCode').onclick=()=>{const a=users.find(u=>u.rol==='admin'),rc=rcode();hash(rc,a.id+'rc').then(h=>{a.rch=h;saveU();dialog(`<h3>Nuevo código de recuperación</h3><p>El código anterior ya no sirve. Anota este:</p><p style="font-size:40px;font-weight:800;letter-spacing:.1em;text-align:center">${rc}</p>`,[['Listo','']])})};
 $('#uBak').onclick=()=>{const t=JSON.stringify({v:1,menu,cfg,orders,users,seq});navigator.clipboard?.writeText(t).then(()=>toast('Respaldo copiado. Pégalo en un mensaje o nota para guardarlo.',4000),()=>dialog('<h3>Copia este texto</h3><textarea rows="8">'+esc(t)+'</textarea>',[['Cerrar','']]))};
 $('#uMerge').onclick=()=>dialog('<h3>Unir ventas de otro aparato</h3><p class="muted">Pega el respaldo copiado en el otro teléfono o tablet. Se agregan sus ventas a las de este aparato, sin borrar nada. El menú, los precios y los usuarios de aquí no cambian.</p><textarea id="mT" rows="8"></textarea>',[['Cancelar','o'],['Unir ventas','',()=>{try{const b=JSON.parse($('#mT').value);if(!b||!Array.isArray(b.orders))throw 0;const have=new Set(orders.map(o=>o.id));let n=0;b.orders.forEach(o=>{if(o&&o.id&&!have.has(o.id)){orders.push(o);n++}});orders.sort((a,b)=>a.ts-b.ts);(b.users||[]).forEach(u=>{if(u.rol!=='admin'&&!users.some(x=>x.id===u.id||fullName(x)===fullName(u))&&regs().length<MAXU)users.push(u)});save();saveU();toast(n?'Se agregaron '+n+' ventas':'No había ventas nuevas',3500)}catch(e){toast('Ese texto no es un respaldo válido');return false}}]]);
-$('#uRes').onclick=()=>dialog('<h3>Restaurar respaldo</h3><p class="muted">Pega el texto del respaldo. Esto reemplaza el menú, las ventas y los usuarios de este teléfono.</p><textarea id="resT" rows="8"></textarea>',[['Cancelar','o'],['Restaurar','r',()=>{try{const b=JSON.parse($('#resT').value);if(!b||!Array.isArray(b.menu)||!Array.isArray(b.orders)||!Array.isArray(b.users))throw 0;menu=b.menu;cfg=Object.assign(cfg,b.cfg||{});orders=b.orders;users=b.users;addUl();seq=b.seq||seq;save();saveU();toast('Respaldo restaurado');setTimeout(()=>{me=null;ls.set('sess','');showLogin()},600)}catch(e){toast('Ese texto no es un respaldo válido');return false}}]]);
+$('#uRes').onclick=()=>dialog('<h3>Restaurar respaldo</h3><p class="muted">Pega el texto del respaldo. Esto reemplaza el menú, las ventas y los usuarios de este teléfono.</p><textarea id="resT" rows="8"></textarea>',[['Cancelar','o'],['Restaurar','r',()=>{try{const b=JSON.parse($('#resT').value);if(!b||!Array.isArray(b.menu)||!Array.isArray(b.orders)||!Array.isArray(b.users))throw 0;menu=migrar(b.menu);cfg=Object.assign(cfg,b.cfg||{});orders=b.orders;users=b.users;addUl();seq=b.seq||seq;save();saveU();toast('Respaldo restaurado');setTimeout(()=>{me=null;ls.set('sess','');showLogin()},600)}catch(e){toast('Ese texto no es un respaldo válido');return false}}]]);
 
 buildLogo();renderCart();renderCfg();boot();
 }
