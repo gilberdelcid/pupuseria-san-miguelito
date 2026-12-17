@@ -96,7 +96,7 @@ body.noadm .adm{display:none!important}
       <p class="muted">Toca un producto para agregarlo. La masa elegida arriba se aplica a las pupusas que agregues.</p>
     </div>
     <div class="cart" id="cartBox">
-      <div class="row" style="justify-content:space-between"><h3 style="margin:0">Pedido #<span id="num"></span></h3><span class="pill" id="hora"></span></div><div id="editBar" class="row" style="display:none;margin-top:8px;background:var(--corn);color:#111;border-radius:12px;padding:8px 10px;justify-content:space-between"><b>Modificando pedido</b><button class="btn o" id="editCancel" style="min-height:38px;padding:6px 12px;color:#111;border-color:#111">Cancelar cambios</button></div><button class="btn o w" id="nuevo" style="margin:8px 0;min-height:40px;padding:6px">Nuevo pedido (pedir nombre)</button>
+      <div class="row" style="justify-content:space-between"><h3 style="margin:0">Pedido #<span id="num"></span></h3><span class="pill" id="hora"></span></div><div id="editBar" class="row" style="display:none;margin-top:8px;background:var(--corn);color:#111;border-radius:12px;padding:8px 10px;justify-content:space-between"><b>Modificando pedido</b><button class="btn o" id="editCancel" style="min-height:38px;padding:6px 12px;color:#111;border-color:#111">Cancelar cambios</button></div><button class="btn o w" id="nuevo" style="margin:8px 0;min-height:40px;padding:6px">Nuevo pedido</button>
       <input id="cli" placeholder="Cliente o mesa (opcional)">
       <div id="lines"></div>
       <div class="tot"><span>Total</span><span id="tot">$0.00</span></div>
@@ -106,7 +106,7 @@ body.noadm .adm{display:none!important}
       <p id="cambio" class="muted"></p>
       <textarea id="nota" rows="2" placeholder="Nota (sin curtido, extra salsa…)" style="margin-bottom:8px"></textarea>
       <button class="btn w" id="resumen" style="margin-bottom:8px">Ver orden completa</button>
-      <button class="btn y w" id="cobrar">Cobrar e imprimir ticket</button>
+      <button class="btn y w" id="cobrar">Revisar y cobrar</button>
       <div class="row" style="margin-top:8px"><button class="btn o" id="guardar" style="flex:1">Solo guardar</button><button class="btn o" id="limpiar" style="flex:1">Vaciar</button></div>
     </div>
   </div>
@@ -256,10 +256,10 @@ function jalEsp(m){const e=m.find(c=>nrm(c.cat)==='especialidades');if(!e)return
 menu=migrar(menu);if(!ls.get('jal2',false)){menu=jalEsp(menu);ls.set('jal2',true)}try{localStorage.setItem('psm_menu',JSON.stringify(menu))}catch(e){}
 
 $('#xArroz').value=XA().toFixed(2);$('#xArroz').oninput=e=>{cfg.arroz=e.target.value;save()};
-function add(pid){const f=find(pid);if(!f)return;const m=f.c.masa?masa:'',d=tipo===MIX?dest:'';let l=cart.find(x=>x.pid===pid&&x.masa===m&&(x.dest||'')===d);if(l)l.q++;else cart.push({pid,n:f.it.n,p:Math.round((f.it.p+(m==='Arroz'?XAc(f.c):0))*100)/100,masa:m,dest:d,q:1,pup:!!f.c.masa});if(navigator.vibrate)try{navigator.vibrate(15)}catch(e){};renderCart()}
+function add(pid){const f=find(pid);if(!f)return;if(!cart.length&&!editing){ini=Date.now();showHora()}const m=f.c.masa?masa:'',d=tipo===MIX?dest:'';let l=cart.find(x=>x.pid===pid&&x.masa===m&&(x.dest||'')===d);if(l)l.q++;else cart.push({pid,n:f.it.n,p:Math.round((f.it.p+(m==='Arroz'?XAc(f.c):0))*100)/100,masa:m,dest:d,q:1,pup:!!f.c.masa});if(navigator.vibrate)try{navigator.vibrate(15)}catch(e){};renderCart()}
 const total=()=>cart.reduce((a,l)=>a+l.p*l.q,0);
 function renderCart(){
- const eo=editing&&orders.find(x=>x.id===editing);$('#num').textContent=eo?eo.num:nextNum();$('#editBar').style.display=eo?'flex':'none';$('#cobrar').textContent=eo?'Guardar cambios e imprimir':'Cobrar e imprimir ticket';$('#guardar').textContent=eo?'Guardar sin imprimir':'Solo guardar';
+ const eo=editing&&orders.find(x=>x.id===editing);$('#num').textContent=eo?eo.num:nextNum();$('#editBar').style.display=eo?'flex':'none';$('#cobrar').textContent=eo?'Guardar cambios e imprimir':'Revisar y cobrar';$('#guardar').textContent=eo?'Guardar sin imprimir':'Solo guardar';
  const row=(l,i)=>`<div class="line"><div>${esc(l.n)}<small>${l.masa?esc(l.masa)+' · ':''}${money(l.p)} c/u</small></div><div class="qty"><button data-i="${i}" data-d="-1" aria-label="Quitar uno">−</button><b style="min-width:24px;text-align:center">${l.q}</b><button data-i="${i}" data-d="1" aria-label="Agregar uno">+</button></div><b>${money(l.p*l.q)}</b></div>`;
  const mixed=cart.some(l=>l.dest);
  $('#lines').innerHTML=!cart.length?'<p class="muted">Todavía no hay productos.</p>':!mixed?cart.map(row).join(''):['Aquí','Llevar'].map(d=>{const ix=cart.map((l,i)=>[l,i]).filter(([l])=>l.dest===d);return ix.length?`<h2 style="color:var(--ink);font-weight:700">${d==='Aquí'?'Comer aquí':'Para llevar'}</h2>`+ix.map(([l,i])=>row(l,i)).join(''):''}).join('');
@@ -281,7 +281,7 @@ function showResumen(){
  const cli=$('#cli').value.trim(),nota=$('#nota').value.trim();
  const qs=[...new Set([Math.ceil(t),5,10,20].filter(v=>v>=t&&t>0))].slice(0,4);
  dialog(`<h3 style="margin:0">Pedido #${$('#num').textContent}${cli?' · '+esc(cli):''}</h3><p class="muted" style="margin:4px 0 6px">${esc(tipo)} · ${pup} pupusa${pup===1?'':'s'}</p>${body}${nota?`<p style="font-size:18px"><b>Nota:</b> ${esc(nota)}</p>`:''}<div class="tot" style="font-size:32px"><span>Total</span><span>${money(t)}</span></div><label for="rPaga">Paga con</label><div class="row">${qs.map(v=>`<button class="btn o rq" data-v="${v}" style="flex:1;padding:8px">${money(v)}</button>`).join('')}</div><input id="rPaga" type="number" inputmode="decimal" step="0.01" placeholder="$0.00" style="margin-top:6px" value="${esc($('#paga').value)}"><p id="rCambio" style="font-size:22px;margin:8px 0 0"></p>`,
-  [['Seguir agregando','o',()=>{$('#paga').value=$('#rPaga').value;cambio()}],['Solo guardar','o',()=>{$('#paga').value=$('#rPaga').value;setTimeout(()=>$('#guardar').click(),0)}],['Cobrar e imprimir','y',()=>{$('#paga').value=$('#rPaga').value;setTimeout(()=>$('#cobrar').click(),0)}]]);
+  [['Seguir agregando','o',()=>{$('#paga').value=$('#rPaga').value;cambio()}],['Solo guardar','o',()=>{$('#paga').value=$('#rPaga').value;setTimeout(()=>askName('g'),0)}],['Continuar','y',()=>{$('#paga').value=$('#rPaga').value;setTimeout(()=>askName('c'),0)}]]);
  const rc=()=>{const p=parseFloat($('#rPaga').value);$('#rCambio').innerHTML=p>0?(p>=t?`Cambio: <b style="color:var(--ok)">${money(p-t)}</b>`:`Faltan <b style="color:var(--red)">${money(t-p)}</b>`):''};
  $('#rPaga').oninput=rc;$$('.rq').forEach(b=>b.onclick=()=>{$('#rPaga').value=b.dataset.v;rc()});rc();
 }
@@ -294,14 +294,15 @@ let ini=Date.now();
 const hhmm=ts=>new Date(ts).toLocaleTimeString('es-SV',{hour:'2-digit',minute:'2-digit'});
 function showHora(){$('#hora').textContent='Hora: '+hhmm(ini)}
 function startOrder(){
- ini=Date.now();showHora();
- let st='Comer aquí';
- const fin=name=>{$('#cli').value=name;setTipo(st)};
- dialog(`<h3>Nuevo pedido #${nextNum()}</h3><p class="muted">Hora de toma: ${esc(hhmm(ini))}</p><label for="nomCli">Nombre del cliente</label><input id="nomCli" autocomplete="off" placeholder="Ej. Doña Marta, Mesa 3"><label style="margin-top:10px">¿Dónde va a comer?</label><div class="seg" id="dTipo" style="flex-direction:column"><button data-v="Comer aquí" class="on">Comer aquí</button><button data-v="Para llevar">Para llevar</button><button data-v="${MIX}">Come aquí y también lleva</button></div>`,[['Sin nombre','o',()=>fin('')],['Empezar pedido','',()=>fin($('#nomCli').value.trim())]]);
- $$('#dTipo button').forEach(b=>b.onclick=()=>{st=b.dataset.v;$$('#dTipo button').forEach(x=>x.classList.toggle('on',x===b))});
- const i=$('#nomCli');i.value='';i.onkeydown=e=>{if(e.key==='Enter'){fin(i.value.trim());$('#dlg').close()}};setTimeout(()=>i.focus(),50);
+ ini=null;$('#hora').textContent='Hora: al agregar';if(!editing){$('#cli').value='';setTipo('Comer aquí')}
 }
-$('#nuevo').onclick=()=>{if(cart.length){dialog('<h3>¿Empezar otro pedido?</h3><p class="muted">Se vaciará el pedido actual.</p>',[['Cancelar','o'],['Sí, nuevo','r',()=>{resetCart();setTimeout(startOrder,0)}]])}else startOrder()};
+function askName(act){
+ const go=()=>{$('#cli').value=$('#nomCli').value.trim();$('#dlg').close();if(act==='c')doCobrar();else doGuardar()};
+ dialog(`<h3>Nombre del cliente</h3><p class="muted">Pedido #${$('#num').textContent} · ${esc(tipo)} · Total ${money(total())}</p><input id="nomCli" autocomplete="off" placeholder="Ej. Doña Marta, Mesa 3">`,
+  [['Volver','o',()=>setTimeout(()=>showResumen(),0)],['Sin nombre','o',()=>{$('#nomCli').value='';setTimeout(go,0);return false}],[act==='c'?'Cobrar e imprimir':'Guardar pedido','y',()=>{setTimeout(go,0);return false}]]);
+ const n=$('#nomCli');n.value=$('#cli').value;n.onkeydown=e=>{if(e.key==='Enter')go()};setTimeout(()=>n.focus(),50);
+}
+$('#nuevo').onclick=()=>{if(cart.length){dialog('<h3>¿Empezar otro pedido?</h3><p class="muted">Se vaciará el pedido actual.</p>',[['Cancelar','o'],['Sí, nuevo','r',()=>{resetCart();startOrder()}]])}else startOrder()};
 
 function makeOrder(){
  if(!cart.length){toast('Agrega productos primero');return null}
@@ -310,11 +311,13 @@ function makeOrder(){
  const eo=editing&&orders.find(x=>x.id===editing);
  if(eo){Object.assign(eo,{cli:$('#cli').value.trim(),tipo,nota:$('#nota').value.trim(),items:its,total:t,paga:p>=t?p:0,mod:Date.now()});save();resetCart();setTimeout(startOrder,400);return eo}
  const n=nextNum();seq={d:today(),n};
- const o={id:uid(),num:n,d:today(),ts:Date.now(),ini,uid:me?me.id:'',unom:me?fullName(me):'',cli:$('#cli').value.trim(),tipo,nota:$('#nota').value.trim(),items:its,total:t,paga:p>=t?p:0};
+ const o={id:uid(),num:n,d:today(),ts:Date.now(),ini:ini||Date.now(),uid:me?me.id:'',unom:me?fullName(me):'',cli:$('#cli').value.trim(),tipo,nota:$('#nota').value.trim(),items:its,total:t,paga:p>=t?p:0};
  orders.push(o);save();resetCart();setTimeout(startOrder,400);return o;
 }
-$('#guardar').onclick=()=>{const o=makeOrder();if(o)toast('Pedido #'+o.num+' guardado')};
-$('#cobrar').onclick=async()=>{const o=makeOrder();if(!o)return;toast('Pedido #'+o.num+' guardado. Imprimiendo…');for(let i=0;i<+cfg.copias;i++)await printBytes(ticketBytes(o),ticketText(o))};
+function doGuardar(){const o=makeOrder();if(o)toast('Pedido #'+o.num+' guardado')}
+$('#guardar').onclick=()=>{if(!cart.length)return toast('Agrega productos primero');askName('g')};
+$('#cobrar').onclick=()=>showResumen();
+async function doCobrar(){const o=makeOrder();if(!o)return;toast('Pedido #'+o.num+' guardado. Imprimiendo…');for(let i=0;i<+cfg.copias;i++)await printBytes(ticketBytes(o),ticketText(o))}
 
 /* ticket text */
 const BASE=()=>+cfg.ancho;
