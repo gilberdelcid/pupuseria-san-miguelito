@@ -68,6 +68,7 @@ body.noadm .adm{display:none!important}
 #loginBox{background:var(--card);color:var(--ink);border-radius:18px;padding:20px;width:min(420px,100%)}
 .lt{color:var(--ink);font-size:26px;margin:0 0 8px;font-weight:800}
 .ub{display:block;width:100%;text-align:left;margin-bottom:8px;font-weight:500}
+#masa button{font-size:22px;min-height:60px;padding:12px 28px;font-weight:700}#masa{padding:4px}
 @media(prefers-reduced-motion:reduce){.prod:active{transform:none}}
 </style>
 </head>
@@ -297,7 +298,10 @@ let ini=Date.now();
 const hhmm=ts=>new Date(ts).toLocaleTimeString('es-SV',{hour:'2-digit',minute:'2-digit'});
 function showHora(){$('#hora').textContent='Hora: '+hhmm(ini)}
 function startOrder(){
- ini=null;$('#hora').textContent='Hora: al agregar';if(!editing){$('#cli').value='';setTipo('Comer aquí')}
+ ini=null;$('#hora').textContent='Hora: al agregar';if(editing)return;$('#cli').value='';setTipo('Comer aquí');
+ if(!me)return;
+ dialog(`<h3 style="text-align:center;font-size:22px;margin:0 0 12px">Nuevo pedido #${nextNum()}</h3><div style="display:grid;gap:12px">${[['Para llevar','LLEVAR'],['Comer aquí','COMER AQUÍ'],['Aquí y llevar','AMBOS']].map(([v,t])=>`<button class="btn tb" data-v="${v}" style="min-height:84px;font-size:28px;font-weight:800;${v==='Para llevar'?'background:var(--corn);color:#111':v==='Aquí y llevar'?'background:var(--ok)':''}">${t}</button>`).join('')}</div>`,[]);
+ $$('.tb').forEach(b=>b.onclick=()=>{setTipo(b.dataset.v);$('#dlg').close()});
 }
 function askName(act){
  const go=()=>{$('#cli').value=$('#nomCli').value.trim();$('#dlg').close();if(act==='c')doCobrar();else doGuardar()};
