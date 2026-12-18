@@ -114,6 +114,7 @@ body.noadm .adm{display:none!important}
 
 <section id="ventas">
   <div class="row" style="justify-content:space-between"><input id="dia" type="date" style="width:auto"><select id="fUser" class="adm" style="width:auto;flex:1"></select><button class="btn o" id="corte">Imprimir corte del día</button></div>
+  <div id="dias" class="row" style="margin-top:8px"></div>
   <div class="stat" style="margin-top:10px"><div><span class="muted">Vendido</span><b id="sTot">$0.00</b></div><div><span class="muted">Pedidos</span><b id="sN">0</b></div><div><span class="muted">Pupusas</span><b id="sP">0</b></div></div>
   <div class="adm"><h2>Por usuario</h2><div id="sUser"></div></div>
   <h2>Productos vendidos</h2><div id="sProd"></div>
@@ -480,6 +481,9 @@ $('#impMenu').onclick=()=>dialog('<h3>Pegar menú</h3><p class="muted">Pega aqu�
 function vis(o){if(!isAdm())return !!me&&o.uid===me.id;const f=$('#fUser').value||'all';return f==='all'||(f==='none'?!o.uid:o.uid===f)}
 function renderVentas(){
  const d=$('#dia').value||today();$('#dia').value=d;
+ {const cnt={};orders.filter(o=>!o.anul&&(isAdm()||(me&&o.uid===me.id))).forEach(o=>cnt[o.d]=(cnt[o.d]||0)+1);const ds=Object.keys(cnt).sort().reverse().slice(0,10);
+  $('#dias').innerHTML=ds.length?'<span class="muted">Días con ventas:</span>'+ds.map(x=>`<button class="btn ${x===d?'':'o'} dd" data-d="${x}" style="min-height:38px;padding:4px 10px">${x.split('-').reverse().slice(0,2).join('/')} (${cnt[x]})</button>`).join(''):'<span class="muted">Este aparato no tiene ventas guardadas.</span>';
+  $$('.dd').forEach(b=>b.onclick=()=>{$('#dia').value=b.dataset.d;renderVentas()})}
  if(isAdm()){const f=$('#fUser').value||'all';$('#fUser').innerHTML=`<option value="all">Todos los usuarios</option>${users.map(u=>`<option value="${esc(u.id)}">${esc(fullName(u))}</option>`).join('')}${orders.some(o=>!o.uid)?'<option value="none">Sin usuario</option>':''}`;$('#fUser').value=[...$('#fUser').options].some(x=>x.value===f)?f:'all';
   const by={};orders.filter(o=>o.d===d&&!o.anul).forEach(o=>{const k=o.unom||'Sin usuario';by[k]=by[k]||{n:0,t:0};by[k].n++;by[k].t+=o.total});const ur=Object.entries(by);
   $('#sUser').innerHTML=ur.length?`<table><thead><tr><th>Usuario</th><th>Pedidos</th><th>Total</th></tr></thead><tbody>${ur.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v.n}</td><td>${money(v.t)}</td></tr>`).join('')}</tbody></table>`:'<p class="muted">Sin ventas este día.</p>'}
