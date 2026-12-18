@@ -114,6 +114,7 @@ body.noadm .adm{display:none!important}
 
 <section id="ventas">
   <div class="row" style="justify-content:space-between"><input id="dia" type="date" style="width:auto"><select id="fUser" class="adm" style="width:auto;flex:1"></select><button class="btn o" id="corte">Imprimir corte del día</button></div>
+  <div class="row adm" style="margin-top:8px"><button class="btn o" id="limpiaDia" style="flex:1">Limpiar ventas de este día (pruebas)</button><button class="btn o" id="volverDia" style="flex:1;display:none"></button></div>
   <div id="dias" class="row" style="margin-top:8px"></div>
   <div class="stat" style="margin-top:10px"><div><span class="muted">Vendido</span><b id="sTot">$0.00</b></div><div><span class="muted">Pedidos</span><b id="sN">0</b></div><div><span class="muted">Pupusas</span><b id="sP">0</b></div></div>
   <div class="adm"><h2>Por usuario</h2><div id="sUser"></div></div>
@@ -180,7 +181,7 @@ body.noadm .adm{display:none!important}
     <button class="btn w" id="uFile" style="margin-top:8px">Enviar respaldo como archivo (WhatsApp)</button>
     <button class="btn w" id="uMerge" style="margin-top:8px">Unir ventas de otro aparato</button>
     <button class="btn o w" id="uCode" style="margin-top:8px">Crear nuevo código de recuperación</button>
-    <button class="btn r w" id="uZero" style="margin-top:8px">Borrar todas las ventas y empezar de cero</button>
+    <button class="btn r w" id="uZero" style="margin-top:8px">Borrar definitivamente todas las ventas (deja respaldo)</button>
     <button class="btn o w" id="uUndo" style="margin-top:8px">Recuperar las ventas borradas</button>
   </div>
 </section>
@@ -482,19 +483,20 @@ $('#impMenu').onclick=()=>dialog('<h3>Pegar menú</h3><p class="muted">Pega aqu�
 function vis(o){if(!isAdm())return !!me&&o.uid===me.id;const f=$('#fUser').value||'all';return f==='all'||(f==='none'?!o.uid:o.uid===f)}
 function renderVentas(){
  const d=$('#dia').value||today();$('#dia').value=d;
- {const cnt={};orders.filter(o=>!o.anul&&(isAdm()||(me&&o.uid===me.id))).forEach(o=>cnt[o.d]=(cnt[o.d]||0)+1);const ds=Object.keys(cnt).sort().reverse().slice(0,10);
+ {const np=orders.filter(o=>o.d===d&&o.prueba).length;const b=$('#volverDia');b.style.display=np&&isAdm()?'block':'none';b.textContent='Devolver ventas limpiadas ('+np+')'}
+ {const cnt={};orders.filter(o=>!(o.anul||o.prueba)&&(isAdm()||(me&&o.uid===me.id))).forEach(o=>cnt[o.d]=(cnt[o.d]||0)+1);const ds=Object.keys(cnt).sort().reverse().slice(0,10);
   $('#dias').innerHTML=ds.length?'<span class="muted">Días con ventas:</span>'+ds.map(x=>`<button class="btn ${x===d?'':'o'} dd" data-d="${x}" style="min-height:38px;padding:4px 10px">${x.split('-').reverse().slice(0,2).join('/')} (${cnt[x]})</button>`).join(''):'<span class="muted">Este aparato no tiene ventas guardadas.</span>';
   $$('.dd').forEach(b=>b.onclick=()=>{$('#dia').value=b.dataset.d;renderVentas()})}
  if(isAdm()){const f=$('#fUser').value||'all';$('#fUser').innerHTML=`<option value="all">Todos los usuarios</option>${users.map(u=>`<option value="${esc(u.id)}">${esc(fullName(u))}</option>`).join('')}${orders.some(o=>!o.uid)?'<option value="none">Sin usuario</option>':''}`;$('#fUser').value=[...$('#fUser').options].some(x=>x.value===f)?f:'all';
-  const by={};orders.filter(o=>o.d===d&&!o.anul).forEach(o=>{const k=o.unom||'Sin usuario';by[k]=by[k]||{n:0,t:0};by[k].n++;by[k].t+=o.total});const ur=Object.entries(by);
+  const by={};orders.filter(o=>o.d===d&&!(o.anul||o.prueba)).forEach(o=>{const k=o.unom||'Sin usuario';by[k]=by[k]||{n:0,t:0};by[k].n++;by[k].t+=o.total});const ur=Object.entries(by);
   $('#sUser').innerHTML=ur.length?`<table><thead><tr><th>Usuario</th><th>Pedidos</th><th>Total</th></tr></thead><tbody>${ur.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v.n}</td><td>${money(v.t)}</td></tr>`).join('')}</tbody></table>`:'<p class="muted">Sin ventas este día.</p>'}
- const os=orders.filter(o=>o.d===d&&!o.anul&&vis(o));
+ const os=orders.filter(o=>o.d===d&&!(o.anul||o.prueba)&&vis(o));
  $('#sTot').textContent=money(os.reduce((a,o)=>a+o.total,0));$('#sN').textContent=os.length;
  $('#sP').textContent=os.reduce((a,o)=>a+o.items.filter(i=>i.pup).reduce((x,i)=>x+i.q,0),0);
  const agg={};os.forEach(o=>o.items.forEach(i=>{const k=lineName(i);agg[k]=agg[k]||{q:0,t:0};agg[k].q+=i.q;agg[k].t+=i.p*i.q}));
  const rows=Object.entries(agg).sort((a,b)=>b[1].q-a[1].q);
  $('#sProd').innerHTML=rows.length?`<table><thead><tr><th>Producto</th><th>Cant.</th><th>Total</th></tr></thead><tbody>${rows.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v.q}</td><td>${money(v.t)}</td></tr>`).join('')}</tbody></table>`:'<p class="muted">Sin ventas este día.</p>';
- const all=orders.filter(o=>o.d===d&&vis(o)).slice().reverse();
+ const all=orders.filter(o=>o.d===d&&!o.prueba&&vis(o)).slice().reverse();
  $('#hist').innerHTML=all.map(o=>`<div class="line" style="grid-template-columns:minmax(0,1fr) auto auto"><div><b>#${o.num}</b> ${o.anul?'<span class="pill">Anulado</span>':''} ${esc(o.cli)}<small>${new Date(o.ts).toLocaleTimeString('es-SV',{hour:'2-digit',minute:'2-digit'})} · ${esc(o.tipo)} · ${o.items.reduce((a,i)=>a+i.q,0)} art.${isAdm()&&o.unom?' · '+esc(o.unom):''}</small></div><b>${money(o.total)}</b><button class="btn o hv" data-id="${esc(o.id)}" style="min-height:40px;padding:6px 12px">Ver</button></div>`).join('')||'<p class="muted">Sin pedidos.</p>';
  $$('.hv').forEach(b=>b.onclick=()=>{const o=orders.find(x=>x.id===b.dataset.id);dialog(`${tkHtml(ticketText(o))}`,[...(isAdm()?[[o.anul?'Restaurar':'Anular','r',()=>{o.anul=!o.anul;save();renderVentas()}]]:[]),['Modificar','y',()=>editOrder(o)],['Reimprimir','',()=>{printBytes(ticketBytes(o),ticketText(o))}],['Cerrar','o']])});
 }
@@ -505,9 +507,12 @@ function editOrder(o){
  $('#cli').value=o.cli||'';$('#nota').value=o.nota||'';$('#paga').value=o.paga||'';
  setTipo(o.tipo||'Comer aquí');tab('pedido');toast('Modificando pedido #'+o.num+'. Haz los cambios y toca Guardar.',3500);
 }
-$('#dia').onchange=renderVentas;$('#fUser').onchange=renderVentas;
+$('#dia').onchange=renderVentas;
+$('#limpiaDia').onclick=()=>{const d=$('#dia').value||today(),os=orders.filter(o=>o.d===d&&!o.prueba);if(!os.length)return toast('No hay ventas en este día');
+ dialog(`<h3>¿Limpiar las ventas del ${d.split('-').reverse().join('/')}?</h3><p>Los ${os.length} pedidos de este día se marcan como pruebas: ya no salen en Ventas ni en el corte del día.</p><p class="muted">No se borran. Puedes devolverlos con el botón "Devolver ventas limpiadas".</p>`,[['Cancelar','o'],['Sí, limpiar','r',()=>{os.forEach(o=>o.prueba=1);if(d===today())seq={d:today(),n:0};save();renderVentas();renderCart();toast('Ventas del día limpiadas')}]])};
+$('#volverDia').onclick=()=>{const d=$('#dia').value||today();orders.forEach(o=>{if(o.d===d)delete o.prueba});if(d===today())seq={d:today(),n:Math.max(0,...orders.filter(o=>o.d===d).map(o=>o.num))};save();renderVentas();renderCart();toast('Ventas devueltas')};$('#fUser').onchange=renderVentas;
 $('#corte').onclick=()=>{
- const d=$('#dia').value||today(),os=orders.filter(o=>o.d===d&&!o.anul&&vis(o)),w=W();
+ const d=$('#dia').value||today(),os=orders.filter(o=>o.d===d&&!(o.anul||o.prueba)&&vis(o)),w=W();
  const fu=isAdm()?$('#fUser').value:me&&me.id,un=users.find(u=>u.id===fu);
  const L=[['big',cfg.neg],['c','CORTE DEL DIA '+d.split('-').reverse().join('/')]];if(un)L.push(['c',fullName(un)]);L.push(['t','-'.repeat(w)]);
  const agg={};os.forEach(o=>o.items.forEach(i=>{const k=lineName(i);agg[k]=agg[k]||{q:0,t:0};agg[k].q+=i.q;agg[k].t+=i.p*i.q}));
@@ -575,7 +580,7 @@ function showLogin(view='pick',arg){
 }
 function renderUsers(){
  const left=MAXU-regs().length;
- $('#uList').innerHTML=users.map(u=>`<div class="line" style="grid-template-columns:minmax(0,1fr) auto auto"><div><b>${esc(fullName(u))}</b><small>${u.rol==='admin'?'Administrador':'Usuario'} · ${orders.filter(o=>o.uid===u.id&&!o.anul).length} pedidos</small></div><button class="btn o upw" data-id="${esc(u.id)}" style="min-height:40px;padding:6px 10px">Contraseña</button>${u.rol==='admin'?'<span></span>':`<button class="btn r udel" data-id="${esc(u.id)}" style="min-height:40px;padding:6px 10px">Borrar</button>`}</div>`).join('');
+ $('#uList').innerHTML=users.map(u=>`<div class="line" style="grid-template-columns:minmax(0,1fr) auto auto"><div><b>${esc(fullName(u))}</b><small>${u.rol==='admin'?'Administrador':'Usuario'} · ${orders.filter(o=>o.uid===u.id&&!(o.anul||o.prueba)).length} pedidos</small></div><button class="btn o upw" data-id="${esc(u.id)}" style="min-height:40px;padding:6px 10px">Contraseña</button>${u.rol==='admin'?'<span></span>':`<button class="btn r udel" data-id="${esc(u.id)}" style="min-height:40px;padding:6px 10px">Borrar</button>`}</div>`).join('');
  $('#uAdd').style.display=left>0?'block':'none';$('#uAdd').textContent=`+ Agregar usuario (quedan ${left})`;
  $$('.upw').forEach(b=>b.onclick=()=>{const u=users.find(x=>x.id===b.dataset.id);dialog(`<h3>Nueva contraseña para ${esc(fullName(u))}</h3>${fld('dP','Nueva contraseña','password')}${fld('dP2','Repite la contraseña','password')}`,[['Cancelar','o'],['Guardar','',()=>{const a=val('dP'),e=pwErr(a,val('dP2'));if(e){toast(e);return false}hash(a,u.id).then(h=>{u.h=h;saveU();toast('Contraseña cambiada')})}]])});
  $$('.udel').forEach(b=>b.onclick=()=>{const u=users.find(x=>x.id===b.dataset.id);dialog(`<h3>¿Borrar a ${esc(fullName(u))}?</h3><p class="muted">Sus pedidos se quedan guardados en Ventas.</p>`,[['Cancelar','o'],['Borrar','r',()=>{users=users.filter(x=>x!==u);saveU();renderUsers()}]])});
