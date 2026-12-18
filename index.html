@@ -339,7 +339,7 @@ function ticketLines(o){
  const w=W(),L=[],dash='-'.repeat(w);
  if(cfg.logoOn)L.push(['logo','']);if(cfg.nomOn&&!(cfg.logoOn&&logo.ras))L.push(['hb',cfg.neg]);if(cfg.nomOn){if(cfg.dir)L.push(['hc',cfg.dir]);if(cfg.tel)L.push(['hc','Tel. '+cfg.tel])}
  if(L.length)L.push(['t',dash]);
- L.push(['hc','PEDIDO #'+o.num]);
+ L.push([cfg.gig!=='no'?'giant':'bold','ORDEN #'+o.num]);
  const G=cfg.gig!=='no'?'giant':'bold';
  L.push([G,'CLIENTE: '+(o.cli||'-').toUpperCase()]);
  {const d=new Date(o.ini||o.ts),h=d.getHours();L.push([G,(h%12||12)+':'+String(d.getMinutes()).padStart(2,'0')+(h<12?'AM':'PM')])}
