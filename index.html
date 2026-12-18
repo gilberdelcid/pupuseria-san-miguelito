@@ -97,7 +97,7 @@ body.noadm .adm{display:none!important}
       <p class="muted">Toca un producto para agregarlo. La masa elegida arriba se aplica a las pupusas que agregues.</p>
     </div>
     <div class="cart" id="cartBox">
-      <div class="row" style="justify-content:space-between"><h3 style="margin:0">Pedido #<span id="num"></span></h3><span class="pill" id="hora"></span></div><div id="editBar" class="row" style="display:none;margin-top:8px;background:var(--corn);color:#111;border-radius:12px;padding:8px 10px;justify-content:space-between"><b>Modificando pedido</b><button class="btn o" id="editCancel" style="min-height:38px;padding:6px 12px;color:#111;border-color:#111">Cancelar cambios</button></div><button class="btn o w" id="nuevo" style="margin:8px 0;min-height:40px;padding:6px">Nuevo pedido</button>
+      <div class="row" style="justify-content:space-between"><h3 style="margin:0">Pedido #<span id="num"></span></h3><span class="pill" id="hora"></span></div><div id="editBar" class="row" style="display:none;margin-top:8px;background:var(--corn);color:#111;border-radius:12px;padding:8px 10px;justify-content:space-between"><b>Modificando pedido</b><button class="btn o" id="editCancel" style="min-height:38px;padding:6px 12px;color:#111;border-color:#111">Cancelar cambios</button></div><div class="row" style="margin:8px 0"><button class="btn o" id="nuevo" style="flex:1;min-height:40px;padding:6px">Nuevo pedido</button><button class="btn g iniDia" style="flex:1;min-height:40px;padding:6px">Inicio de día</button></div>
       <input id="cli" placeholder="Cliente o mesa (opcional)">
       <div id="lines"></div>
       <div class="tot"><span>Total</span><span id="tot">$0.00</span></div>
@@ -177,13 +177,17 @@ body.noadm .adm{display:none!important}
   </div>
   <div class="cart" style="max-width:560px">
     <h3>Soporte</h3>
-    <p class="muted">Guarda un respaldo de todo (menú, ventas, usuarios y ajustes) para pasarlo a otro teléfono o recuperarlo si se borra.</p>
-    <div class="row"><button class="btn" id="uBak" style="flex:1">Copiar respaldo</button><button class="btn o" id="uRes" style="flex:1">Restaurar respaldo</button></div>
-    <button class="btn w" id="uFile" style="margin-top:8px">Enviar respaldo como archivo (WhatsApp)</button>
-    <button class="btn w" id="uMerge" style="margin-top:8px">Unir ventas de otro aparato</button>
-    <button class="btn o w" id="uCode" style="margin-top:8px">Crear nuevo código de recuperación</button>
-    <button class="btn r w" id="uZero" style="margin-top:8px">Borrar definitivamente todas las ventas (deja respaldo)</button>
-    <button class="btn o w" id="uUndo" style="margin-top:8px">Recuperar las ventas borradas</button>
+    <div style="display:grid;gap:8px">
+    <button class="btn g w iniDia">1. Inicio de día (pedidos desde #1)</button>
+    <button class="btn r w" id="uZero">2. Borrar ventas (con respaldo para recuperar)</button>
+    <button class="btn r w" id="uDef" style="background:#7a0d0d">3. Borrar ventas definitivamente</button>
+    <button class="btn w" id="uFile">4. Enviar respaldo por correo o WhatsApp</button>
+    <button class="btn w" id="uMerge">5. Unir ventas de otro aparato</button>
+    <button class="btn o w" id="uCode">6. Crear código de recuperación</button>
+    <button class="btn o w" id="uUndo">7. Recuperar las ventas borradas</button>
+    <button class="btn o w" id="uRes">Restaurar respaldo completo (aparato nuevo)</button>
+    <button class="btn o w" id="uBak">Copiar respaldo como texto</button>
+    </div>
   </div>
 </section>
 </main>
@@ -591,6 +595,9 @@ function renderUsers(){
 }
 $('#uAdd').onclick=()=>dialog(`<h3>Agregar usuario</h3>${fld('dN','Nombre')}${fld('dA','Apellido')}${fld('dP','Contraseña','password')}${fld('dP2','Repite la contraseña','password')}`,[['Cancelar','o'],['Agregar','',()=>{const e=(regs().length>=MAXU?'Ya hay 4 usuarios.':'')||nameErr(val('dN'),val('dA'))||pwErr(val('dP'),val('dP2'));if(e){toast(e);return false}const id=uid(),u={id,nom:val('dN'),ape:val('dA'),rol:'user',h:''};const pw=val('dP');hash(pw,id).then(h=>{u.h=h;users.push(u);saveU();renderUsers();toast('Usuario agregado')})}]]);
 $('#uUndo').onclick=()=>{const t=ls.get('papelera',null);if(!t||!t.orders||!t.orders.length)return toast('No hay ventas borradas para recuperar',3500);dialog(`<h3>¿Recuperar ${t.orders.length} ventas?</h3><p class="muted">Se borraron el ${new Date(t.ts).toLocaleString('es-SV')}. Se suman a las ventas actuales.</p>`,[['Cancelar','o'],['Recuperar','',()=>{const have=new Set(orders.map(o=>o.id));t.orders.forEach(o=>{if(!have.has(o.id))orders.push(o)});orders.sort((a,b)=>a.ts-b.ts);save();ls.set('papelera',null);toast('Ventas recuperadas')}]])};
+$$('.iniDia').forEach(b=>b.onclick=()=>{const t=today(),os=orders.filter(o=>o.d===t&&!o.prueba);
+ dialog(`<h3>¿Iniciar el día?</h3><p>Los pedidos empiezan otra vez desde el <b>#1</b>.</p>${os.length?`<p>Los ${os.length} pedidos que ya hay hoy se marcan como pruebas y no cuentan en el corte del día. El Administrador puede devolverlos desde Ventas.</p>`:''}`,[['Cancelar','o'],['Sí, iniciar día','g',()=>{os.forEach(o=>o.prueba=1);seq={d:t,n:0};save();resetCart();if($('#ventas').classList.contains('on'))renderVentas();setTimeout(()=>{tab('pedido');startOrder()},0);toast('Día iniciado. El próximo pedido es el #1',3500)}]])});
+$('#uDef').onclick=()=>dialog(`<h3>¿Borrar las ventas DEFINITIVAMENTE?</h3><p>Se borran los ${orders.length} pedidos y también la copia de ventas borradas. <b>No se podrán recuperar.</b></p><p class="muted">Si quieres guardar una copia antes, usa "Enviar respaldo".</p>`,[['Cancelar','o'],['Borrar definitivamente','r',()=>{orders=[];seq={d:today(),n:0};ls.set('papelera',null);save();resetCart();renderUsers();toast('Ventas borradas definitivamente')}]]);
 $('#uZero').onclick=()=>dialog(`<h3>¿Borrar todas las ventas?</h3><p>Se borran los ${orders.length} pedidos guardados y la numeración vuelve a empezar en #1. Los usuarios, contraseñas, menú y precios se quedan igual.</p><p class="muted">Esto no se puede deshacer. Si quieres guardar una copia antes, usa Copiar respaldo.</p>`,[['Cancelar','o'],['Sí, borrar ventas','r',()=>{if(orders.length)ls.set('papelera',{ts:Date.now(),orders,seq});orders=[];seq={d:today(),n:0};save();resetCart();renderUsers();toast('Ventas borradas. El próximo pedido es el #1')}]]);
 $('#uCode').onclick=()=>{const a=users.find(u=>u.rol==='admin'),rc=rcode();hash(rc,a.id+'rc').then(h=>{a.rch=h;saveU();dialog(`<h3>Nuevo código de recuperación</h3><p>El código anterior ya no sirve. Anota este:</p><p style="font-size:40px;font-weight:800;letter-spacing:.1em;text-align:center">${rc}</p>`,[['Listo','']])})};
 function parseBak(t){t=String(t||'').replace(/[\u200B-\u200D\uFEFF]/g,'').replace(/[“”]/g,'"');const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<a)throw 0;return JSON.parse(t.slice(a,b+1))}
